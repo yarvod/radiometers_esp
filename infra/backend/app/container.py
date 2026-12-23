@@ -47,6 +47,7 @@ from app.repositories.sqlalchemy import (
 from app.services.auth import AuthService
 from app.services.atmosphere import AtmosphereService
 from app.services.calibrations import RadiometerCalibrationService
+from app.services.daily_context import DailyContextCache
 from app.services.devices import DeviceService
 from app.services.errors import ErrorService
 from app.services.gnss_data import GnssDataService
@@ -70,6 +71,10 @@ class AppProvider(Provider):
     @provide(scope=Scope.APP)
     def provide_session_factory(self, engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
         return create_session_factory(engine)
+
+    @provide(scope=Scope.APP)
+    def provide_daily_context(self) -> DailyContextCache:
+        return DailyContextCache()
 
     @provide(scope=Scope.APP)
     def provide_s3_object_store(self, settings: Settings) -> S3ObjectStore:
@@ -221,8 +226,12 @@ class AppProvider(Provider):
         soundings: SoundingRepository,
         measurements: MeasurementService,
         calibrations: RadiometerCalibrationRepository,
+        gnss_data: GnssDataRepository,
+        daily_context: DailyContextCache,
     ) -> AtmosphereService:
-        return AtmosphereService(devices, stations, soundings, measurements, calibrations)
+        return AtmosphereService(
+            devices, stations, soundings, measurements, calibrations, gnss_data, daily_context
+        )
 
     @provide(scope=Scope.REQUEST)
     def provide_error_service(self, errors: ErrorRepository) -> ErrorService:

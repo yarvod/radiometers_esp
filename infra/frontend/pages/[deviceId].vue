@@ -28,7 +28,7 @@
         :config="deviceConfig"
         :live-temps="tempEntries"
         :gnss-revision="gnssRevision"
-        @config-updated="deviceConfig = $event"
+        @config-updated="applyDeviceConfig"
       />
     </KeepAlive>
 
@@ -82,7 +82,7 @@
         :device-id="deviceId"
         :config="deviceConfig"
         :live-temps="tempEntries"
-        @config-updated="deviceConfig = $event"
+        @config-updated="applyDeviceConfig"
       />
     </KeepAlive>
 
@@ -186,6 +186,11 @@ const loadDeviceConfig = async () => {
     if (deviceId.value === requestedId) deviceConfig.value = null
     console.error(error)
   }
+}
+
+// A save may finish after the user has opened another device.
+const applyDeviceConfig = (config: DeviceConfig) => {
+  if (config.id === deviceId.value) deviceConfig.value = config
 }
 
 watch(

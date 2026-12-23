@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-24 — Calibration correction and two-column charts
+
+- Added an optional correction of the calibration drift. For every UTC day the
+  calibration of the device, `Tb = a·U + b`, is refined at two points: the
+  internal load and the sky, whose true temperature follows from the PWV of the
+  GNSS datasets and sounding stations bound to the device. Medians of the previous
+  30 days are used, never the day itself or later data. At least 5 days with
+  references are needed; without them the values stay uncorrected and flagged.
+  Corrected values that are physically impossible are flagged too.
+- The «Автокоррекция» checkbox on the data tab switches Tk, τ, PWV and their CSV
+  at once. The choice is saved per device in `atmosphere_config.correction`; no
+  migration is needed. Stored measurements, calibrations, alpha and beta are never
+  changed.
+- Added correction analytics: calibration error at the sky and at the load over
+  time, values before and after, and a comparison with GNSS and soundings on the
+  same pairs of points.
+- `/history` returns the corrected values and flags next to the unchanged original
+  fields, and the refined calibration of every day. The result does not depend on
+  the selected range. Finished days are kept in memory for an hour, so recovered
+  measurements reach the correction with that delay.
+- Device charts now stand in two columns on wide screens and one on narrow ones,
+  and the device page uses up to 1680 px. Fixed overflow, clipped controls and
+  uneven fields on all device tabs, and doubled side padding on phones.
+- The side menu stays in view while a long page scrolls.
+
 ## 2026-10-18 — Backups without device logging interruption
 
 - Changed daily backup to leave API, MQTT, S3, Redis and ingestion running. PostgreSQL

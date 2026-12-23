@@ -90,6 +90,9 @@ Do not document generated files as architecture and do not commit them.
   `app/core/config.py`.
 - S3 recovery credentials and endpoint are global runtime settings; per-device
   bucket, prefixes, interval, cursors, and processing state live in PostgreSQL.
+- Calibration drift correction lives in `app/services/correction.py`. It refines
+  the device calibration for every UTC day from the load and the GNSS/soundings
+  bound to the device; do not add constants per site or match devices by name.
 
 ### Frontend
 

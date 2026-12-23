@@ -9,8 +9,8 @@
     </div>
     <div class="gnss-admin">
       <div class="gnss-list">
-        <div class="inline fields">
-          <label class="compact">Новый источник
+        <div class="field-actions">
+          <label class="compact grow">Новый источник
             <input v-model="createName" placeholder="Например: внешняя станция" />
           </label>
           <button class="btn primary sm" type="button" @click="createDataset" :disabled="loading">Добавить</button>

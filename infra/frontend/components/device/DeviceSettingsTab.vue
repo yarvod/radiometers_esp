@@ -369,13 +369,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.settings-stack { display: grid; gap: 18px; }
+.settings-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 18px; align-items: start; }
 .s3-card { gap: 18px; }
 .s3-intro { margin: 4px 0 0; }
 .s3-toggle { align-items: flex-start; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc; }
-.s3-toggle span { display: grid; gap: 3px; }
+.s3-toggle span { display: grid; gap: 3px; min-width: 0; }
 .s3-toggle small { color: var(--muted); font-weight: 400; }
-.s3-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.s3-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px; }
 .s3-advanced { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
 .s3-advanced summary { cursor: pointer; font-weight: 700; }
 .s3-advanced[open] summary { margin-bottom: 14px; }
@@ -391,6 +391,5 @@ onBeforeUnmount(() => {
 .s3-actions { flex-wrap: wrap; }
 @media (max-width: 640px) {
   .s3-card .card-head { align-items: flex-start; }
-  .s3-fields { grid-template-columns: 1fr; }
 }
 </style>

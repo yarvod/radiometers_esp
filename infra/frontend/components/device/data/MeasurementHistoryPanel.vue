@@ -1,7 +1,5 @@
 <template>
-  <div class="chart-stack">
-    <HistoryLineChart v-for="definition in definitions" :key="definition.key" :definition="definition" />
-  </div>
+  <HistoryLineChart v-for="definition in definitions" :key="definition.key" :definition="definition" />
 </template>
 
 <script setup lang="ts">

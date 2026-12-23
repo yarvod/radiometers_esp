@@ -1,10 +1,10 @@
 <template>
-  <div class="card meteo-history-panel">
+  <div class="card history-card meteo-history-panel">
     <div class="card-head">
       <h3>История метеоданных</h3>
       <span class="badge">Графики</span>
     </div>
-    <div class="inline fields">
+    <div class="field-grid">
       <label class="compact">С
         <input type="datetime-local" class="date-input" v-model="filters.from" />
       </label>
@@ -21,7 +21,7 @@
         </select>
       </label>
       <label class="compact" v-if="filters.bucketMode === 'manual'">Окно
-        <span class="inline">
+        <span class="input-pair">
           <input type="number" min="1" step="1" v-model.number="filters.bucketValue" />
           <select v-model="filters.bucketUnit">
             <option value="s">сек</option>
@@ -36,25 +36,25 @@
       <button class="btn primary" type="button" @click="load" :disabled="loading">Загрузить</button>
       <button class="btn ghost" type="button" @click="downloadCsv" :disabled="!hasAnyData">Скачать CSV</button>
       <label class="checkbox"><input type="checkbox" v-model="autoRefresh" /><span>Автообновление</span></label>
-      <label class="compact" v-if="autoRefresh">Интервал, сек
+      <label class="inline-field" v-if="autoRefresh">Интервал, сек
         <input type="number" min="5" max="300" step="5" v-model.number="refreshSeconds" />
       </label>
       <span class="muted" v-if="status">{{ status }}</span>
-    </div>
-    <div class="status-row" v-if="bucketLabel && bucketLabel !== 'raw'">
-      <span class="chip subtle">Окно: {{ bucketLabel }}</span>
-      <span class="chip subtle">Исходно: {{ rawCount }}</span>
+      <template v-if="bucketLabel && bucketLabel !== 'raw'">
+        <span class="chip subtle">Окно: {{ bucketLabel }}</span>
+        <span class="chip subtle">Исходно: {{ rawCount }}</span>
+      </template>
     </div>
     <p class="muted" v-if="loading">Загрузка...</p>
     <p class="muted" v-else-if="loaded && !hasAnyData">В выбранном диапазоне метеоданных нет.</p>
 
-    <div v-if="hasAnyData" class="chart-stack meteo-chart-stack">
-      <div v-if="hasTemperatureHumidity" class="chart-box compact-chart-box"><h4>Температура и влажность</h4><div class="chart-body"><canvas ref="temperatureHumidityEl"></canvas></div></div>
-      <div v-if="hasPressure" class="chart-box compact-chart-box"><h4>Давление</h4><div class="chart-body"><canvas ref="pressureEl"></canvas></div></div>
-      <div v-if="hasWind" class="chart-box compact-chart-box"><h4>Ветер и порывы</h4><div class="chart-body"><canvas ref="windEl"></canvas></div></div>
-      <div v-if="hasDirection" class="chart-box compact-chart-box"><h4>Направление ветра</h4><div class="chart-body"><canvas ref="directionEl"></canvas></div></div>
-      <div v-if="hasRainfall" class="chart-box compact-chart-box"><h4>Осадки</h4><div class="chart-body"><canvas ref="rainfallEl"></canvas></div></div>
-      <div v-if="hasLightUvi" class="chart-box compact-chart-box"><h4>Освещённость и УФ-индекс</h4><div class="chart-body"><canvas ref="lightUviEl"></canvas></div></div>
+    <div v-if="hasAnyData" class="chart-grid compact-charts">
+      <div v-if="hasTemperatureHumidity" class="chart-box"><h4>Температура и влажность</h4><div class="chart-body"><canvas ref="temperatureHumidityEl"></canvas></div></div>
+      <div v-if="hasPressure" class="chart-box"><h4>Давление</h4><div class="chart-body"><canvas ref="pressureEl"></canvas></div></div>
+      <div v-if="hasWind" class="chart-box"><h4>Ветер и порывы</h4><div class="chart-body"><canvas ref="windEl"></canvas></div></div>
+      <div v-if="hasDirection" class="chart-box"><h4>Направление ветра</h4><div class="chart-body"><canvas ref="directionEl"></canvas></div></div>
+      <div v-if="hasRainfall" class="chart-box"><h4>Осадки</h4><div class="chart-body"><canvas ref="rainfallEl"></canvas></div></div>
+      <div v-if="hasLightUvi" class="chart-box"><h4>Освещённость и УФ-индекс</h4><div class="chart-body"><canvas ref="lightUviEl"></canvas></div></div>
     </div>
   </div>
 </template>
@@ -138,11 +138,13 @@ const downloadCsv = () => {
 const axis = (title: string, position: 'left' | 'right' = 'left', extra: Record<string, any> = {}) => ({
   type: 'linear', position, title: { display: true, text: title }, ticks: { maxTicksLimit: 6 }, ...extra,
 })
+// Date above time: a one-line label is too wide for a half-width chart
+function twoLineTick(this: any, value: number | string) { return String(this.getLabelForValue(value)).split(', ') }
 const options = (scales: Record<string, any>) => ({
   responsive: true, maintainAspectRatio: false, animation: false, normalized: true,
   interaction: { mode: 'index', intersect: false },
-  plugins: { legend: { position: 'top', align: 'start', labels: { usePointStyle: true, boxWidth: 10 } } },
-  scales: { x: { ticks: { maxTicksLimit: 6, autoSkip: true, maxRotation: 0 }, grid: { display: false } }, ...scales },
+  plugins: { legend: { position: 'top', align: 'start', labels: { usePointStyle: true, boxWidth: 10, boxHeight: 7, padding: 12 } } },
+  scales: { x: { ticks: { maxTicksLimit: 6, autoSkip: true, autoSkipPadding: 40, maxRotation: 0, callback: twoLineTick }, grid: { display: false } }, ...scales },
 })
 
 const upsertChart = (name: string, element: HTMLCanvasElement | null, datasets: any[], scales: Record<string, any>) => {

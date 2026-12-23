@@ -77,6 +77,7 @@ def atmosphere_response(series: AtmosphereSeries) -> AtmosphereSeriesResponse:
         bucket_label=series.bucket_label,
         aggregated=series.aggregated,
         temp_outlier_filter=series.temp_outlier_filter,
+        correction=series.correction,
     )
 
 

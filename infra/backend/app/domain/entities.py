@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
@@ -164,6 +164,10 @@ class MeasurementPoint:
     cal_brightness_temp1: Optional[float] = None
     cal_brightness_temp2: Optional[float] = None
     cal_brightness_temp3: Optional[float] = None
+    corrected_brightness_temp2: Optional[float] = None
+    corrected_brightness_temp3: Optional[float] = None
+    correction_flags2: list[str] = field(default_factory=list)
+    correction_flags3: list[str] = field(default_factory=list)
 
 
 @dataclass

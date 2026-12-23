@@ -194,6 +194,10 @@ class AtmosphereMeasurementPointOut(BaseModel):
     pwv1: Optional[float] = None
     pwv2: Optional[float] = None
     pwv3: Optional[float] = None
+    corrected_tau2: Optional[float] = None
+    corrected_tau3: Optional[float] = None
+    corrected_pwv2: Optional[float] = None
+    corrected_pwv3: Optional[float] = None
 
 
 class AtmosphereSeriesResponse(BaseModel):
@@ -207,6 +211,7 @@ class AtmosphereSeriesResponse(BaseModel):
     bucket_label: str
     aggregated: bool
     temp_outlier_filter: dict[str, object] = Field(default_factory=dict)
+    correction: dict[str, object] = Field(default_factory=dict)
 
 
 class DeviceGpsConfigOut(BaseModel):
@@ -481,6 +486,10 @@ class MeasurementPointOut(BaseModel):
     cal_brightness_temp1: Optional[float] = None
     cal_brightness_temp2: Optional[float] = None
     cal_brightness_temp3: Optional[float] = None
+    corrected_brightness_temp2: Optional[float] = None
+    corrected_brightness_temp3: Optional[float] = None
+    correction_flags2: list[str] = Field(default_factory=list)
+    correction_flags3: list[str] = Field(default_factory=list)
 
 
 class MeasurementsResponse(BaseModel):

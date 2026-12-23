@@ -1,4 +1,18 @@
-export type HistoryChartKey = 'temp' | 'adc' | 'brightness' | 'loadCheck' | 'teff' | 'tau' | 'pwv' | 'meteo'
+export type HistoryChartKey =
+  | 'temp'
+  | 'adc'
+  | 'brightness'
+  | 'loadCheck'
+  | 'teff'
+  | 'tau'
+  | 'pwv'
+  | 'meteo'
+  | 'correctionSkyError'
+  | 'correctionLoadError'
+  | 'correctionTk2'
+  | 'correctionTk3'
+  | 'correctionPwv2'
+  | 'correctionPwv3'
 
 export type HistoryChartDefinition = {
   key: HistoryChartKey

@@ -1,10 +1,10 @@
 <template>
-    <div class="card" >
+    <div class="card history-card">
       <div class="card-head">
         <h3>История измерений</h3>
         <span class="badge">Графики</span>
       </div>
-      <div class="inline fields">
+      <div class="field-grid">
         <label class="compact">С
           <input
             type="datetime-local"
@@ -27,10 +27,6 @@
         <label class="compact">Лимит
           <input type="number" min="100" max="10000" step="100" v-model.number="historyFilters.limit" />
         </label>
-      </div>
-      <p class="muted" v-if="historyDateError">{{ historyDateError }}</p>
-      <p class="muted" v-if="browserTzLabel">Таймзона браузера: {{ browserTzLabel }}</p>
-      <div class="inline fields">
         <label class="compact">Усреднение
           <select v-model="historyFilters.bucketMode">
             <option value="auto">Авто</option>
@@ -38,7 +34,7 @@
           </select>
         </label>
         <label class="compact" v-if="historyFilters.bucketMode === 'manual'">Окно
-          <div class="inline">
+          <div class="input-pair">
             <input type="number" min="1" step="1" v-model.number="historyFilters.bucketValue" />
             <select v-model="historyFilters.bucketUnit">
               <option value="s">сек</option>
@@ -48,22 +44,39 @@
           </div>
         </label>
       </div>
-      <div class="inline fields">
-        <label class="checkbox">
-          <input type="checkbox" v-model="tempOutlierFilter.enabled" />
-          <span>Фильтр выбросов температуры</span>
-        </label>
-        <label class="compact" v-if="tempOutlierFilter.enabled">Окно, точек
-          <input type="number" min="3" max="501" step="2" v-model.number="tempOutlierFilter.window" />
-        </label>
-        <label class="compact" v-if="tempOutlierFilter.enabled">Порог σ
-          <input type="number" min="0.1" max="100" step="0.1" v-model.number="tempOutlierFilter.threshold" />
-        </label>
-        <label class="compact" v-if="tempOutlierFilter.enabled">Мин. соседей
-          <input type="number" min="1" max="500" step="1" v-model.number="tempOutlierFilter.minCount" />
-        </label>
+      <p class="muted" v-if="historyDateError">{{ historyDateError }}</p>
+      <p class="muted history-notes" v-if="historyRangeLabel || browserTzLabel">
+        <span v-if="historyRangeLabel">{{ historyRangeLabel }}</span>
+        <span v-if="browserTzLabel">Таймзона браузера: {{ browserTzLabel }}</span>
+      </p>
+      <div class="control-columns">
+        <div class="control-group">
+          <label class="checkbox">
+            <input type="checkbox" v-model="tempOutlierFilter.enabled" />
+            <span>Фильтр выбросов температуры</span>
+          </label>
+          <div class="field-row" v-if="tempOutlierFilter.enabled">
+            <label class="compact">Окно, точек
+              <input type="number" min="3" max="501" step="2" v-model.number="tempOutlierFilter.window" />
+            </label>
+            <label class="compact">Порог σ
+              <input type="number" min="0.1" max="100" step="0.1" v-model.number="tempOutlierFilter.threshold" />
+            </label>
+            <label class="compact">Мин. соседей
+              <input type="number" min="1" max="500" step="1" v-model.number="tempOutlierFilter.minCount" />
+            </label>
+          </div>
+        </div>
+        <div class="control-group inline-group">
+          <label class="checkbox">
+            <input type="checkbox" v-model="historyAutoRefresh" />
+            <span>Автообновление</span>
+          </label>
+          <label class="inline-field">Интервал (сек)
+            <input type="number" min="5" max="300" step="5" v-model.number="historyRefreshSec" />
+          </label>
+        </div>
       </div>
-      <p class="muted" v-if="historyRangeLabel">{{ historyRangeLabel }}</p>
       <div class="actions">
         <button class="btn primary" @click="loadHistory" :disabled="historyLoading">
           <span v-if="historyLoading" class="loading-spinner" aria-hidden="true"></span>
@@ -71,57 +84,48 @@
         </button>
         <span class="muted" v-if="historyStatus">{{ historyStatus }}</span>
         <span class="muted" v-if="atmosphereStatus">{{ atmosphereStatus }}</span>
+        <template v-if="historyBucketLabel && historyBucketLabel !== 'raw'">
+          <span class="chip subtle">Окно: {{ historyBucketLabel }}</span>
+          <span class="chip subtle">Исходно: {{ historyRawCount }}</span>
+        </template>
+        <span class="chip subtle" v-if="historyOutlierStatus">{{ historyOutlierStatus }}</span>
       </div>
-      <div class="inline fields">
-        <label class="checkbox">
-          <input type="checkbox" v-model="historyAutoRefresh" />
-          <span>Автообновление</span>
-        </label>
-        <label class="compact">Интервал (сек)
-          <input type="number" min="5" max="300" step="5" v-model.number="historyRefreshSec" />
-        </label>
-      </div>
-      <div class="status-row" v-if="historyBucketLabel && historyBucketLabel !== 'raw'">
-        <span class="chip subtle">Окно: {{ historyBucketLabel }}</span>
-        <span class="chip subtle">Исходно: {{ historyRawCount }}</span>
-      </div>
-      <div class="status-row" v-if="historyOutlierStatus">
-        <span class="chip subtle">{{ historyOutlierStatus }}</span>
-      </div>
-      <div class="form-group">
-        <label>Температурные датчики</label>
-        <div class="chip-select">
-          <button
-            v-for="sensor in historyTempOptions"
-            :key="`history-temp-${sensor.idx}`"
-            type="button"
-            class="chip-option"
-            :class="{ selected: historySelection.tempIndices.includes(sensor.idx) }"
-            @click="toggleHistoryTemp(sensor.idx)"
-          >
-            {{ sensor.label }}
-          </button>
-          <span v-if="historyTempOptions.length === 0" class="muted">Нет датчиков</span>
+      <div class="control-columns">
+        <div class="form-group">
+          <label>Температурные датчики</label>
+          <div class="chip-select">
+            <button
+              v-for="sensor in historyTempOptions"
+              :key="`history-temp-${sensor.idx}`"
+              type="button"
+              class="chip-option"
+              :class="{ selected: historySelection.tempIndices.includes(sensor.idx) }"
+              @click="toggleHistoryTemp(sensor.idx)"
+            >
+              {{ sensor.label }}
+            </button>
+            <span v-if="historyTempOptions.length === 0" class="muted">Нет датчиков</span>
+          </div>
         </div>
-      </div>
-      <div class="form-group">
-        <label>Серии ADC</label>
-        <div class="chip-select">
-          <button
-            v-for="series in adcSeriesOptions"
-            :key="series.key"
-            type="button"
-            class="chip-option"
-            :class="{ selected: historySelection.adcSeries.includes(series.key) }"
-            @click="toggleAdcSeries(series.key)"
-          >
-            {{ series.label }}
-          </button>
+        <div class="form-group">
+          <label>Серии ADC</label>
+          <div class="chip-select">
+            <button
+              v-for="series in adcSeriesOptions"
+              :key="series.key"
+              type="button"
+              class="chip-option"
+              :class="{ selected: historySelection.adcSeries.includes(series.key) }"
+              @click="toggleAdcSeries(series.key)"
+            >
+              {{ series.label }}
+            </button>
+          </div>
         </div>
       </div>
       <div class="form-group atmosphere-coefficients">
         <label>Коэффициенты PWV</label>
-        <div class="inline fields">
+        <div class="field-actions">
           <label class="compact">Сезон
             <select v-model="configForm.atmosphere.season" @change="markAtmosphereConfigDirty">
               <option value="auto">Авто по дате</option>
@@ -129,15 +133,17 @@
               <option value="winter">Зима</option>
             </select>
           </label>
-          <div class="actions coefficient-actions">
-            <button class="btn primary sm" type="button" @click="loadHistory" :disabled="historyLoading">Пересчитать PWV</button>
-            <button class="btn ghost sm" type="button" @click="saveConfig" :disabled="configSaving">Сохранить коэффициенты</button>
-          </div>
+          <button class="btn primary sm" type="button" @click="loadHistory" :disabled="historyLoading">Пересчитать PWV</button>
+          <button class="btn ghost sm" type="button" @click="saveConfig" :disabled="configSaving || correctionSaving">Сохранить коэффициенты</button>
+          <span class="muted" v-if="configStatus">{{ configStatus }}</span>
         </div>
-        <div class="coefficient-grid">
+        <div class="control-columns">
           <div class="coefficient-row" v-for="key in atmosphereBandKeys" :key="`coeff-${key}`">
             <div class="coefficient-channel">{{ atmosphereBandLabel(key) }}</div>
-            <label class="compact">Канал
+            <button class="btn ghost sm coefficient-reset" type="button" @click="clearAtmosphereBandOverrides(key)">
+              Табличные
+            </button>
+            <label class="compact coefficient-mode">Канал
               <select v-model="configForm.atmosphere.bands[key].mode" @change="markAtmosphereConfigDirty">
                 <option value="off">Не считать</option>
                 <option value="auto">Авто</option>
@@ -164,38 +170,54 @@
                 @input="markAtmosphereConfigDirty"
               />
             </label>
-            <button class="btn ghost sm coefficient-reset" type="button" @click="clearAtmosphereBandOverrides(key)">
-              Табличные
-            </button>
             <div class="coefficient-used">{{ atmosphereDefaultUsage(key) }}</div>
             <div class="coefficient-used">{{ atmosphereCoefficientUsage(key) }}</div>
           </div>
         </div>
       </div>
-      <MeasurementHistoryPanel :definitions="measurementChartDefinitions" />
-      <AtmosphereHistoryPanel
-        :teff="atmosphereChartDefinitions.teff"
-        :tau="atmosphereChartDefinitions.tau"
-        :pwv="atmosphereChartDefinitions.pwv"
-        v-model:average="atmosphereAverage"
-        v-model:primary-station="atmospherePrimaryStation"
-        :stations="atmosphereStationOptions"
-        :gnss-datasets="gnssDataSets"
-        :selected-gnss-ids="gnssSelectedIds"
-        :gnss-status="gnssStatus"
-        :pwv-status="pwvRadiometerStatus"
-        @toggle-gnss="toggleGnssDataset"
+
+      <CorrectionPanel
+        v-model:enabled="correctionEnabled"
+        :correction="atmosphereData?.correction ?? null"
+        :points="historyData"
+        :atmosphere="atmosphereData"
+        :gnss-series="gnssSeries"
+        :adc-labels="adcLabelMap"
+        :loading="historyLoading && !historyAutoRefresh"
+        :saving="correctionSaving"
+        :dirty="correctionEnabled !== savedCorrectionEnabled && !configSaving"
+        :status="correctionStatus"
+        @save="saveCorrection"
       />
+
+      <div class="chart-grid">
+        <MeasurementHistoryPanel :definitions="measurementChartDefinitions" />
+        <AtmosphereHistoryPanel
+          :teff="teffChart"
+          :tau="tauChart"
+          :pwv="pwvChart"
+          v-model:average="atmosphereAverage"
+          v-model:primary-station="atmospherePrimaryStation"
+          :stations="atmosphereStationOptions"
+          :gnss-datasets="gnssDataSets"
+          :selected-gnss-ids="gnssSelectedIds"
+          :gnss-status="gnssStatus"
+          :pwv-status="pwvRadiometerStatus"
+          @toggle-gnss="toggleGnssDataset"
+        />
+      </div>
     </div>
 
 </template>
 
 <script setup lang="ts">
 import AtmosphereHistoryPanel from './data/AtmosphereHistoryPanel.vue'
+import CorrectionPanel from './data/CorrectionPanel.vue'
 import MeasurementHistoryPanel from './data/MeasurementHistoryPanel.vue'
 import type {
   AtmosphereBandConfig,
   AtmosphereBandKey,
+  AtmosphereConfig,
   DeviceConfig,
   GnssData,
   GnssDataSeries,
@@ -211,7 +233,8 @@ import type {
   StationOption,
   TempOutlierFilterStats,
 } from '~/types/device-data'
-import type { HistoryChartDefinition } from '~/types/charts'
+import type { HistoryChartDefinition, HistoryChartKey } from '~/types/charts'
+import { CORRECTED_SUFFIX, correctedChannels, type CorrectionChannel } from '~/utils/correctionStats'
 import { browserTimezoneLabel, localInputToIso, toLocalInputValue } from '~/utils/datetime'
 const { apiFetch } = useApi()
 const props = defineProps<{
@@ -240,6 +263,12 @@ const configForm = reactive({
     } as Record<AtmosphereBandKey, { mode: string; alpha: number | null; beta: number | null }>,
   },
 })
+
+// The correction is switched and saved apart from the coefficients above.
+const savedCorrectionEnabled = computed(() => !!props.config.atmosphere_config?.correction?.enabled)
+const correctionEnabled = ref(savedCorrectionEnabled.value)
+const correctionSaving = ref(false)
+const correctionStatus = ref('')
 
 const buildTempLabelMap = (
   config?: Pick<DeviceConfig, 'temp_labels' | 'temp_addresses' | 'temp_label_map'> | null,
@@ -313,14 +342,15 @@ const historySelection = reactive({
   tempIndices: [] as number[],
   adcSeries: ['adc1', 'adc2', 'adc3'] as string[],
 })
-const historyData = ref<MeasurementPoint[]>([])
+// Shallow: thousands of points are only replaced as a whole, never edited in place.
+const historyData = shallowRef<MeasurementPoint[]>([])
 const historyTempLabels = ref<string[]>([])
 const historyTempAddresses = ref<string[]>([])
 const historyTempBindings = ref<Record<string, string>>({})
 const historyBrightnessLabels = ref<Record<string, string>>({})
-const atmosphereData = ref<AtmosphereResponse | null>(null)
+const atmosphereData = shallowRef<AtmosphereResponse | null>(null)
 const gnssDataSets = ref<GnssData[]>([])
-const gnssSeries = ref<GnssDataSeries[]>([])
+const gnssSeries = shallowRef<GnssDataSeries[]>([])
 const gnssSelectedIds = ref<string[]>([])
 const gnssLoading = ref(false)
 const gnssStatus = ref('')
@@ -334,12 +364,15 @@ const stationSearchQuery = ref('')
 const stationSelectOpen = ref(false)
 let stationSearchTimer: ReturnType<typeof setTimeout> | null = null
 const historyLoading = ref(false)
+/** Only the latest request may write its response. */
+let historyRequest = 0
 const historyStatus = ref('')
 const historyBucketLabel = ref('')
 const historyRawCount = ref(0)
 const historyOutlierFilter = ref<TempOutlierFilterStats | null>(null)
 const historyAutoRefresh = ref(false)
 const historyRefreshSec = ref(15)
+const browserTzLabel = ref('')
 let historyTimer: ReturnType<typeof setInterval> | null = null
 
 const maskToIndices = (mask: number, count: number) => {
@@ -485,7 +518,7 @@ const atmosphereDefaultPair = (key: AtmosphereBandKey, season = selectedSeasonFo
 const atmosphereCoefficientPlaceholder = (key: AtmosphereBandKey, field: 'alpha' | 'beta') => {
   const pair = atmosphereDefaultPair(key)
   const value = pair?.[field]
-  return value !== null && value !== undefined && Number.isFinite(value) ? String(value) : 'таблично'
+  return value !== null && value !== undefined && Number.isFinite(value) ? String(Number(value.toFixed(6))) : 'таблично'
 }
 
 const buildAtmosphereCoefficientPayload = () => {
@@ -575,6 +608,7 @@ const scheduleAtmosphereReload = () => {
 
 const markAtmosphereConfigDirty = () => {
   configDirty.value = true
+  configStatus.value = ''
   scheduleAtmosphereReload()
 }
 
@@ -662,6 +696,13 @@ const normalizeHistorySelection = (indices: number[], count: number) => {
   return normalized.length ? normalized : (count ? [0] : [])
 }
 
+/** Channels shown corrected now: all their series switch together, Tk as well as tau and PWV. */
+const shownCorrected = computed(() => (
+  correctionEnabled.value && atmosphereData.value?.correction?.available
+    ? correctedChannels(historyData.value)
+    : new Set<CorrectionChannel>()
+))
+
 const historyLabels = computed(() => historyData.value.map((row) => formatTimestamp(row.timestamp)))
 const historyDatetimes = computed(() => historyData.value.map((row) => dateTimeKey(row.timestamp)))
 
@@ -695,29 +736,39 @@ const buildAdcDatasets = () => {
     .map((series) => buildDataset(series.label, historyData.value.map((row) => series.extract(row)), series.color))
 }
 
+/** `seriesKey` keeps a hidden series hidden when the correction changes its label. */
+const markCorrected = <T extends { label: string }>(dataset: T, corrected: boolean) => ({
+  ...dataset,
+  seriesKey: dataset.label,
+  label: corrected ? `${dataset.label}${CORRECTED_SUFFIX}` : dataset.label,
+})
+
 const buildBrightnessDatasets = () => {
-  const options: AdcSeriesOption[] = [
+  const options: Array<{ channel: 1 | CorrectionChannel; label: string; color: string }> = [
     {
-      key: 'brightness_temp1',
+      channel: 1,
       label: historyBrightnessLabels.value.brightness_temp1 || `${adcLabelMap.value.adc1 || 'ADC1'} Tk`,
       color: '#16a085',
-      extract: (row) => row.brightness_temp1 ?? null,
     },
     {
-      key: 'brightness_temp2',
+      channel: 2,
       label: historyBrightnessLabels.value.brightness_temp2 || `${adcLabelMap.value.adc2 || 'ADC2'} Tk`,
       color: '#c0392b',
-      extract: (row) => row.brightness_temp2 ?? null,
     },
     {
-      key: 'brightness_temp3',
+      channel: 3,
       label: historyBrightnessLabels.value.brightness_temp3 || `${adcLabelMap.value.adc3 || 'ADC3'} Tk`,
       color: '#8e44ad',
-      extract: (row) => row.brightness_temp3 ?? null,
     },
   ]
   return options
-    .map((series) => buildDataset(series.label, historyData.value.map((row) => series.extract(row)), series.color))
+    .map(({ channel, label, color }) => {
+      const corrected = channel !== 1 && shownCorrected.value.has(channel)
+      const values = historyData.value.map((row) => (
+        (corrected ? row[`corrected_brightness_temp${channel}`] : row[`brightness_temp${channel}`]) ?? null
+      ))
+      return markCorrected(buildDataset(label, values, color), corrected)
+    })
     .filter((dataset) => dataset.data.some((value) => Number.isFinite(value)))
 }
 
@@ -840,10 +891,10 @@ const buildTeffDatasets = () => {
 }
 
 const atmosphereAdcSeries = computed(() => {
-  const items = [
-    { key: '1', adcKey: 'adc1', label: adcLabelMap.value.adc1 || 'ADC1', color: atmosphereRadiometerPalette[0] },
-    { key: '2', adcKey: 'adc2', label: adcLabelMap.value.adc2 || 'ADC2', color: atmosphereRadiometerPalette[1] },
-    { key: '3', adcKey: 'adc3', label: adcLabelMap.value.adc3 || 'ADC3', color: atmosphereRadiometerPalette[2] },
+  const items: Array<{ channel: 1 | CorrectionChannel; adcKey: string; label: string; color: string }> = [
+    { channel: 1, adcKey: 'adc1', label: adcLabelMap.value.adc1 || 'ADC1', color: atmosphereRadiometerPalette[0] },
+    { channel: 2, adcKey: 'adc2', label: adcLabelMap.value.adc2 || 'ADC2', color: atmosphereRadiometerPalette[1] },
+    { channel: 3, adcKey: 'adc3', label: adcLabelMap.value.adc3 || 'ADC3', color: atmosphereRadiometerPalette[2] },
   ]
   const labelCounts = new Map<string, number>()
   items.forEach((item) => labelCounts.set(item.label, (labelCounts.get(item.label) || 0) + 1))
@@ -853,54 +904,48 @@ const atmosphereAdcSeries = computed(() => {
   }))
 })
 
+/** Radiometer tau or PWV by time as shown now, raw or corrected. */
+const atmosphereSeries = (kind: 'tau' | 'pwv', channel: 1 | CorrectionChannel) => {
+  const corrected = channel !== 1 && shownCorrected.value.has(channel)
+  const values = new Map<string, number>()
+  atmosphereData.value?.measurement_points.forEach((point) => {
+    const value = corrected ? point[`corrected_${kind}${channel}`] : point[`${kind}${channel}`]
+    if (Number.isFinite(value)) values.set(dateTimeKey(point.timestamp), Number(value))
+  })
+  return { values, corrected }
+}
+const buildRadiometerDatasets = (kind: 'tau' | 'pwv', timeline: ChartTimelineEntry[]) => (
+  atmosphereAdcSeries.value
+    .map(({ channel, label, color }) => {
+      const { values, corrected } = atmosphereSeries(kind, channel)
+      const name = `${label} ${kind === 'tau' ? 'tau' : 'PWV'}`
+      return markCorrected(buildAtmosphereDataset(name, mapTimelineValues(timeline, values), color), corrected)
+    })
+    .filter((dataset) => dataset.data.some((value: number | null) => Number.isFinite(value)))
+)
+
+// Kept apart from the datasets: the correction toggle must not rebuild thousands of time labels.
+const tauTimeline = computed(() => buildTimeline(atmosphereData.value?.measurement_points || []))
+const pwvTimeline = computed(() => buildTimeline([
+  ...(atmosphereData.value?.measurement_points || []),
+  ...(atmosphereData.value?.t_eff_points || []).map((point) => ({ timestamp: point.sounding_time })),
+  ...gnssSeries.value.flatMap((series) => series.points.map((point) => ({ timestamp: point.measured_at }))),
+]))
+
 const buildTauDatasets = () => {
-  const points = atmosphereData.value?.measurement_points || []
-  const timeline = buildTimeline(points.map((point) => ({ timestamp: point.timestamp })))
+  const timeline = tauTimeline.value
   return {
     labels: timeline.map((entry) => entry.label),
     datetimes: timeline.map((entry) => entry.datetime),
-    datasets: atmosphereAdcSeries.value
-      .map((series) => {
-        const key = `tau${series.key}` as keyof AtmosphereMeasurementPoint
-        const values = new Map<string, number>()
-        points.forEach((point) => {
-          const y = point[key]
-          if (Number.isFinite(y)) values.set(dateTimeKey(point.timestamp), Number(y))
-        })
-        return buildAtmosphereDataset(`${series.label} tau`, mapTimelineValues(timeline, values), series.color)
-      })
-      .filter((dataset) => dataset.data.some((value: number | null) => Number.isFinite(value))),
+    datasets: buildRadiometerDatasets('tau', timeline),
   }
 }
 
 const buildPwvAtmosphereDatasets = () => {
   const response = atmosphereData.value
-  const measurementEntries = (response?.measurement_points || []).map((point) => ({
-    timestamp: point.timestamp,
-  }))
-  const profileEntries = (response?.t_eff_points || []).map((point) => ({
-    timestamp: point.sounding_time,
-  }))
-  const gnssEntries = gnssSeries.value.flatMap((series) =>
-    series.points.map((point) => ({
-      timestamp: point.measured_at,
-    })),
-  )
-  const timeline = buildTimeline([...measurementEntries, ...profileEntries, ...gnssEntries])
+  const timeline = pwvTimeline.value
   if (!timeline.length) return { labels: [], datetimes: [], datasets: [] }
-  const radiometerDatasets = response
-    ? atmosphereAdcSeries.value
-        .map((series) => {
-          const key = `pwv${series.key}` as keyof AtmosphereMeasurementPoint
-          const values = new Map<string, number>()
-          response.measurement_points.forEach((point) => {
-            const y = point[key]
-            if (Number.isFinite(y)) values.set(dateTimeKey(point.timestamp), Number(y))
-          })
-          return buildAtmosphereDataset(`${series.label} PWV`, mapTimelineValues(timeline, values), series.color)
-        })
-        .filter((dataset) => dataset.data.some((value: number | null) => Number.isFinite(value)))
-    : []
+  const radiometerDatasets = buildRadiometerDatasets('pwv', timeline)
   const byStation = new Map<string, Map<string, number>>()
   ;(response?.t_eff_points || []).forEach((point) => {
     if (!Number.isFinite(point.pwv_profile)) return
@@ -951,30 +996,39 @@ const pwvRadiometerStatus = computed(() => {
   if (!atmosphereData.value?.measurement_points?.length) return ''
   const tau2 = countFiniteAtmosphereValues('tau2')
   const tau3 = countFiniteAtmosphereValues('tau3')
-  const pwv2 = countFiniteAtmosphereValues('pwv2')
-  const pwv3 = countFiniteAtmosphereValues('pwv3')
+  const pwv2 = atmosphereSeries('pwv', 2).values.size
+  const pwv3 = atmosphereSeries('pwv', 3).values.size
   if (pwv2 || pwv3) return `Радиометр: ADC2 ${pwv2}, ADC3 ${pwv3}`
+  if (countFiniteAtmosphereValues('pwv2') || countFiniteAtmosphereValues('pwv3')) {
+    return 'После коррекции PWV нет: причины — в панели «Коррекция калибровки»'
+  }
   if (tau2 || tau3) return 'PWV радиометров нет: проверь режим и alpha/beta для ADC2/ADC3'
   return 'PWV радиометров нет: нет tau по ADC2/ADC3'
 })
 
-const measurementChartDefinitions = computed<HistoryChartDefinition[]>(() => [
-  { key: 'temp', title: 'Температуры', labels: historyLabels.value, datetimes: historyDatetimes.value, datasets: buildTempDatasets() },
-  { key: 'adc', title: 'ADC + Cal', labels: historyLabels.value, datetimes: historyDatetimes.value, datasets: buildAdcDatasets() },
-  { key: 'brightness', title: 'Яркостная температура Tk', labels: historyLabels.value, datetimes: historyDatetimes.value, datasets: buildBrightnessDatasets() },
-  { key: 'loadCheck', title: 'Контроль теплой нагрузки', labels: historyLabels.value, datetimes: historyDatetimes.value, datasets: buildLoadCheckDatasets() },
-])
+// One computed per chart: a change redraws only the charts it affects.
+const measurementChart = (key: HistoryChartKey, title: string, build: () => HistoryChartDefinition['datasets']) => (
+  computed<HistoryChartDefinition>(() => ({
+    key, title, labels: historyLabels.value, datetimes: historyDatetimes.value, datasets: build(),
+  }))
+)
+const measurementCharts = [
+  measurementChart('temp', 'Температуры', buildTempDatasets),
+  measurementChart('adc', 'ADC + Cal', buildAdcDatasets),
+  measurementChart('brightness', 'Яркостная температура Tk', buildBrightnessDatasets),
+  measurementChart('loadCheck', 'Контроль теплой нагрузки', buildLoadCheckDatasets),
+]
+const measurementChartDefinitions = computed(() => measurementCharts.map((chart) => chart.value))
 
-const atmosphereChartDefinitions = computed<Record<'teff' | 'tau' | 'pwv', HistoryChartDefinition>>(() => {
-  const teff = buildTeffDatasets()
-  const tau = buildTauDatasets()
-  const pwv = buildPwvAtmosphereDatasets()
-  return {
-    teff: { key: 'teff', title: 'Эффективная температура по зондам', ...teff, atmosphere: true },
-    tau: { key: 'tau', title: 'Тау атмосферы', ...tau, atmosphere: true },
-    pwv: { key: 'pwv', title: 'PWV', ...pwv, atmosphere: true },
-  }
-})
+const teffChart = computed<HistoryChartDefinition>(() => ({
+  key: 'teff', title: 'Эффективная температура по зондам', ...buildTeffDatasets(), atmosphere: true,
+}))
+const tauChart = computed<HistoryChartDefinition>(() => ({
+  key: 'tau', title: 'Тау атмосферы', ...buildTauDatasets(), atmosphere: true,
+}))
+const pwvChart = computed<HistoryChartDefinition>(() => ({
+  key: 'pwv', title: 'PWV', ...buildPwvAtmosphereDatasets(), atmosphere: true,
+}))
 
 watch(
   () => historyTempOptions.value.length,
@@ -1128,22 +1182,15 @@ async function loadAtmosphereCoefficientDefaults() {
 
 async function loadHistory() {
   if (!deviceId.value) return
+  if (!validateHistoryDate('from') || (!historyAutoRefresh.value && !validateHistoryDate('to'))) return
+  historyRequest += 1
+  const request = historyRequest
   historyLoading.value = true
   historyStatus.value = tempOutlierFilter.enabled
     ? 'Читаем измерения батчами и применяем фильтр Хэмпела…'
     : 'Загружаем и агрегируем измерения…'
   atmosphereStatus.value = ''
   try {
-    if (!validateHistoryDate('from')) {
-      historyLoading.value = false
-      return
-    }
-    if (!historyAutoRefresh.value) {
-      if (!validateHistoryDate('to')) {
-        historyLoading.value = false
-        return
-      }
-    }
     const params = new URLSearchParams({
       limit: String(historyFilters.limit),
       average: atmosphereAverage.value ? 'true' : 'false',
@@ -1169,6 +1216,7 @@ async function loadHistory() {
       if (isoTo) params.set('to', isoTo)
     }
     const response = await apiFetch<DeviceHistoryResponse>(`/api/devices/${deviceId.value}/history?${params.toString()}`)
+    if (request !== historyRequest) return
     historyData.value = response.points
     historyTempLabels.value = response.temp_labels || []
     historyTempAddresses.value = response.temp_addresses || []
@@ -1185,9 +1233,9 @@ async function loadHistory() {
     }
     void loadGnssSeries()
   } catch (e: any) {
-    historyStatus.value = e?.message || 'Не удалось загрузить историю'
+    if (request === historyRequest) historyStatus.value = e?.message || 'Не удалось загрузить историю'
   } finally {
-    historyLoading.value = false
+    if (request === historyRequest) historyLoading.value = false
   }
 }
 
@@ -1235,6 +1283,33 @@ const resetConfig = () => {
   seedConfigForm()
 }
 
+const patchAtmosphereConfig = (atmosphereConfig: AtmosphereConfig) => (
+  apiFetch<DeviceConfig>(`/api/devices/${deviceId.value}`, {
+    method: 'PATCH',
+    body: { atmosphere_config: atmosphereConfig },
+  })
+)
+
+/** Saves only the switch; unsaved coefficients stay unsaved, and the other way round below. */
+const saveCorrection = async () => {
+  if (!deviceId.value) return
+  correctionSaving.value = true
+  correctionStatus.value = ''
+  try {
+    const saved = await patchAtmosphereConfig({
+      ...props.config.atmosphere_config,
+      correction: { enabled: correctionEnabled.value },
+    })
+    emit('config-updated', saved)
+    await nextTick()
+    correctionStatus.value = 'Сохранено'
+  } catch (e: any) {
+    correctionStatus.value = e?.data?.detail || e?.message || 'Не удалось сохранить коррекцию'
+  } finally {
+    correctionSaving.value = false
+  }
+}
+
 const saveConfig = async () => {
   if (!deviceId.value) return
   configSaving.value = true
@@ -1252,10 +1327,7 @@ const saveConfig = async () => {
       tau_average: atmosphereAverage.value,
       ...buildAtmosphereCoefficientPayload(),
     }
-    const saved = await apiFetch<DeviceConfig>(`/api/devices/${deviceId.value}`, {
-      method: 'PATCH',
-      body: { atmosphere_config: atmosphereConfig },
-    })
+    const saved = await patchAtmosphereConfig(atmosphereConfig)
     configDirty.value = false
     configStatus.value = 'Коэффициенты сохранены'
     emit('config-updated', saved)
@@ -1271,6 +1343,7 @@ const saveConfig = async () => {
 const initialize = async () => {
   setHistoryWindow(new Date())
   seedConfigForm()
+  correctionEnabled.value = savedCorrectionEnabled.value
   loadStationOptions()
   loadAtmosphereCoefficientDefaults()
   await loadGnssDataSets()
@@ -1301,8 +1374,11 @@ watch(
   () => props.deviceId,
   () => {
     stopHistoryTimer()
+    historyRequest += 1
+    historyLoading.value = false
     historyData.value = []
     atmosphereData.value = null
+    correctionStatus.value = ''
     gnssDataSets.value = []
     gnssSeries.value = []
     configDirty.value = false
@@ -1310,13 +1386,19 @@ watch(
   },
 )
 
+// Without the correction: saving it must not reset coefficients, station or averaging chosen but not saved.
 watch(
-  () => props.config,
+  () => JSON.stringify({ ...props.config.atmosphere_config, correction: null }),
   () => {
     if (!configDirty.value) seedConfigForm()
   },
-  { deep: true },
 )
+
+// The user may have switched it again while it was being saved.
+watch(savedCorrectionEnabled, (enabled) => {
+  if (!correctionSaving.value) correctionEnabled.value = enabled
+})
+watch(correctionEnabled, () => { correctionStatus.value = '' })
 
 watch(
   () => props.gnssRevision,

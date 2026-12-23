@@ -30,6 +30,7 @@ export type AtmosphereConfig = {
   tau_average?: boolean
   season?: string
   bands?: Partial<Record<'adc1' | AtmosphereBandKey, AtmosphereBandConfig>>
+  correction?: { enabled: boolean }
 }
 
 export type DeviceGpsConfig = {

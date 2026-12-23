@@ -22,7 +22,7 @@
       <div class="card">
         <div class="card-head"><h3>Логи</h3><span class="badge">Файлы</span></div>
         <div class="form-group"><label>Имя файла</label><input v-model="log.filename" /></div>
-        <div class="inline fields"><label class="checkbox"><input type="checkbox" v-model="log.useMotor" /><span>Использовать мотор</span></label><label class="compact">Длительность, с<input type="number" min="0.1" step="0.1" v-model.number="log.durationSec" /></label></div>
+        <div class="field-grid"><label class="checkbox"><input type="checkbox" v-model="log.useMotor" /><span>Использовать мотор</span></label><label class="compact">Длительность, с<input type="number" min="0.1" step="0.1" v-model.number="log.durationSec" /></label></div>
         <div class="actions"><button class="btn primary" @click="startLog">Старт</button><button class="btn warning ghost" @click="stopLog">Стоп</button></div>
         <p class="muted" v-if="logStatus">{{ logStatus }}</p><p class="muted">Текущий файл: {{ state.logFilename || '—' }}</p>
         <div class="status-row"><span class="chip subtle">SD: {{ storageUsage }}</span><span class="chip subtle">root: {{ optionalCount(state.sdRootDataFiles) }}</span><span class="chip subtle">to_upload: {{ optionalCount(state.sdToUploadFiles) }}</span><span class="chip subtle">uploaded: {{ optionalCount(state.sdUploadedFiles) }}</span></div>
@@ -43,7 +43,7 @@
         <button class="btn danger" @click="setHeater">Установить</button><div class="divider"></div>
         <div class="form-group"><label>PID цель, °C</label><input type="number" step="0.1" v-model.number="pid.setpoint" @input="pidDirty = true" /></div>
         <div class="form-group"><label>PID датчики</label><div class="chip-select"><button v-for="(sensor, index) in temps" :key="sensor.key" type="button" class="chip-option" :class="{ selected: pid.sensorIndices.includes(index) }" @click="togglePidSensor(index)">{{ sensor.label }}</button></div></div>
-        <div class="inline fields"><label class="compact">Kp<input type="number" step="0.01" v-model.number="pid.kp" @input="pidDirty = true" /></label><label class="compact">Ki<input type="number" step="0.01" v-model.number="pid.ki" @input="pidDirty = true" /></label><label class="compact">Kd<input type="number" step="0.01" v-model.number="pid.kd" @input="pidDirty = true" /></label></div>
+        <div class="field-row"><label class="compact">Kp<input type="number" step="0.01" v-model.number="pid.kp" @input="pidDirty = true" /></label><label class="compact">Ki<input type="number" step="0.01" v-model.number="pid.ki" @input="pidDirty = true" /></label><label class="compact">Kd<input type="number" step="0.01" v-model.number="pid.kd" @input="pidDirty = true" /></label></div>
         <div class="diagnostic-grid"><div v-for="item in pidDiagnostics" :key="item.label" class="diagnostic-item"><span class="diagnostic-label">{{ item.label }}</span><span class="diagnostic-value">{{ item.value }}</span></div></div>
         <div class="actions"><button class="btn primary" @click="applyPid">Сохранить PID</button><button class="btn success" @click="setPidEnabled(true)">Включить</button><button class="btn warning ghost" @click="setPidEnabled(false)">Выключить</button></div><p class="muted" v-if="pidStatus">{{ pidStatus }}</p>
       </div>
@@ -57,20 +57,26 @@
         <div class="actions"><button class="btn primary" @click="stepperMove">Движение</button><button class="btn ghost" @click="saveStepper">Сохранить настройки</button></div><p class="muted">Pos: {{ optionalValue(state.stepperPosition) }} Target: {{ optionalValue(state.stepperTarget) }}</p><p class="muted" v-if="stepperStatus">{{ stepperStatus }}</p>
       </div>
 
-      <div class="card">
+      <div class="card grid-wide">
         <div class="card-head"><h3>Сеть</h3><span class="badge">Wi-Fi / Ethernet</span></div>
         <div class="status-row"><span class="chip strong">IP: {{ state.wifiIp || '--' }}</span><span class="chip subtle">STA: {{ state.wifiStaIp || '--' }}</span><span class="chip subtle">AP: {{ state.wifiApIp || '--' }}</span><span class="chip subtle">ETH: {{ state.ethIp || '--' }}</span></div>
-        <div class="form-group"><label>Сетевой режим</label><select v-model="network.mode" @change="networkDirty = true"><option value="wifi">Только Wi-Fi</option><option value="eth">Только Ethernet</option><option value="both">Wi-Fi + Ethernet</option></select></div>
-        <div class="form-group"><label>Приоритет</label><select v-model="network.priority" @change="networkDirty = true"><option value="wifi">Wi-Fi</option><option value="eth">Ethernet</option></select></div>
-        <div class="form-group"><label>Адрес Ethernet</label><select v-model="network.ethDhcp" @change="networkDirty = true"><option :value="true">DHCP</option><option :value="false">Вручную</option></select></div>
-        <template v-if="!network.ethDhcp">
-          <div class="form-group"><label>IP-адрес Ethernet</label><input v-model.trim="network.ethIp" inputmode="decimal" placeholder="192.168.1.50" @input="networkDirty = true" /></div>
-          <div class="form-group"><label>Маска сети</label><input v-model.trim="network.ethNetmask" inputmode="decimal" placeholder="255.255.255.0" @input="networkDirty = true" /></div>
-          <div class="form-group"><label>Шлюз</label><input v-model.trim="network.ethGateway" inputmode="decimal" placeholder="192.168.1.1" @input="networkDirty = true" /></div>
-          <div class="form-group"><label>DNS</label><input v-model.trim="network.ethDns" inputmode="decimal" placeholder="8.8.8.8" @input="networkDirty = true" /></div>
-        </template>
-        <button class="btn primary" @click="applyNetwork">Применить сеть</button><p class="muted" v-if="networkStatus">{{ networkStatus }}</p><div class="divider"></div>
-        <div class="form-group"><label>Wi-Fi режим</label><select v-model="wifi.mode" @change="wifiDirty = true"><option value="sta">STA</option><option value="ap">AP</option></select></div><div class="form-group"><label>SSID</label><input v-model="wifi.ssid" @input="wifiDirty = true" /></div><div class="form-group"><label>Пароль</label><input type="password" v-model="wifi.password" @input="wifiDirty = true" /></div><button class="btn primary" @click="applyWifi">Применить Wi-Fi</button><p class="muted" v-if="wifiStatus">{{ wifiStatus }}</p>
+        <div class="grid">
+          <div class="network-column">
+            <div class="form-group"><label>Сетевой режим</label><select v-model="network.mode" @change="networkDirty = true"><option value="wifi">Только Wi-Fi</option><option value="eth">Только Ethernet</option><option value="both">Wi-Fi + Ethernet</option></select></div>
+            <div class="form-group"><label>Приоритет</label><select v-model="network.priority" @change="networkDirty = true"><option value="wifi">Wi-Fi</option><option value="eth">Ethernet</option></select></div>
+            <div class="form-group"><label>Адрес Ethernet</label><select v-model="network.ethDhcp" @change="networkDirty = true"><option :value="true">DHCP</option><option :value="false">Вручную</option></select></div>
+            <template v-if="!network.ethDhcp">
+              <div class="form-group"><label>IP-адрес Ethernet</label><input v-model.trim="network.ethIp" inputmode="decimal" placeholder="192.168.1.50" @input="networkDirty = true" /></div>
+              <div class="form-group"><label>Маска сети</label><input v-model.trim="network.ethNetmask" inputmode="decimal" placeholder="255.255.255.0" @input="networkDirty = true" /></div>
+              <div class="form-group"><label>Шлюз</label><input v-model.trim="network.ethGateway" inputmode="decimal" placeholder="192.168.1.1" @input="networkDirty = true" /></div>
+              <div class="form-group"><label>DNS</label><input v-model.trim="network.ethDns" inputmode="decimal" placeholder="8.8.8.8" @input="networkDirty = true" /></div>
+            </template>
+            <button class="btn primary" @click="applyNetwork">Применить сеть</button><p class="muted" v-if="networkStatus">{{ networkStatus }}</p>
+          </div>
+          <div class="network-column">
+            <div class="form-group"><label>Wi-Fi режим</label><select v-model="wifi.mode" @change="wifiDirty = true"><option value="sta">STA</option><option value="ap">AP</option></select></div><div class="form-group"><label>SSID</label><input v-model="wifi.ssid" @input="wifiDirty = true" /></div><div class="form-group"><label>Пароль</label><input type="password" v-model="wifi.password" @input="wifiDirty = true" /></div><button class="btn primary" @click="applyWifi">Применить Wi-Fi</button><p class="muted" v-if="wifiStatus">{{ wifiStatus }}</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>

@@ -1,24 +1,23 @@
 <template>
   <div class="chart-box">
-    <div class="chart-head-row">
-      <h4>{{ definition.title }}</h4>
-      <div class="chart-head-controls">
-        <div class="axis-controls">
-          <label class="checkbox axis-auto"><input v-model="axis.auto" type="checkbox" /> <span>Авто Y</span></label>
-          <label class="compact">min<input v-model.number="axis.min" type="number" step="any" :disabled="axis.auto" /></label>
-          <label class="compact">max<input v-model.number="axis.max" type="number" step="any" :disabled="axis.auto" /></label>
-          <button class="btn ghost sm" type="button" @click="resetAxis">Сброс</button>
-        </div>
+    <div class="chart-head">
+      <div class="chart-title-row">
+        <h4>{{ definition.title }}</h4>
         <slot name="controls" />
       </div>
+      <div class="axis-controls">
+        <label class="checkbox"><input v-model="axis.auto" type="checkbox" /> <span>Авто Y</span></label>
+        <label class="compact">min<input v-model.number="axis.min" type="number" step="any" :disabled="axis.auto" /></label>
+        <label class="compact">max<input v-model.number="axis.max" type="number" step="any" :disabled="axis.auto" /></label>
+        <button class="btn ghost sm" type="button" @click="resetAxis">Сброс</button>
+        <button class="btn ghost sm chart-csv" type="button" title="Скачать CSV" aria-label="Скачать CSV" :disabled="!hasData" @click="downloadCsv">CSV</button>
+      </div>
+      <slot name="before" />
+      <div v-if="axisError" class="axis-error">{{ axisError }}</div>
     </div>
-    <slot name="before" />
-    <div v-if="axisError" class="axis-error">{{ axisError }}</div>
-    <div class="chart-body"><canvas ref="canvas"></canvas></div>
-    <div class="chart-actions">
-      <button class="btn ghost sm" type="button" :disabled="!hasData" @click="downloadCsv">
-        Скачать CSV
-      </button>
+    <div class="chart-body">
+      <canvas ref="canvas"></canvas>
+      <p v-if="!hasData" class="chart-empty muted">Нет данных</p>
     </div>
   </div>
 </template>
@@ -49,20 +48,24 @@ const yScale = () => {
   }
   return result
 }
+// Date above time: a one-line label is too wide for a half-width chart
+function twoLineTick(this: any, value: number | string) { return String(this.getLabelForValue(value)).split(', ') }
 const options = () => ({
   responsive: true,
   maintainAspectRatio: false,
   animation: false,
   normalized: true,
   interaction: { mode: 'index', intersect: false },
-  plugins: { legend: { position: 'top', align: 'start', labels: { boxWidth: 10, boxHeight: 10, padding: 12, usePointStyle: true } } },
+  plugins: { legend: { position: 'top', align: 'start', labels: { boxWidth: 10, boxHeight: 7, padding: 12, usePointStyle: true } } },
   layout: { padding: { top: 4, right: 8, bottom: 4, left: 4 } },
-  scales: { x: { ticks: { maxTicksLimit: 6, autoSkip: true, maxRotation: 0, minRotation: 0 }, grid: { display: false } }, y: yScale() },
+  scales: { x: { ticks: { maxTicksLimit: 6, autoSkip: true, autoSkipPadding: 40, maxRotation: 0, minRotation: 0, callback: twoLineTick }, grid: { display: false } }, y: yScale() },
 })
+// A label may change (raw <-> corrected) while the series stays the same
+const seriesId = (dataset: Record<string, any>) => String(dataset.seriesKey ?? dataset.label)
 const render = async () => {
   if (!ChartCtor || !canvas.value) return
   await nextTick()
-  const datasets = props.definition.datasets.map((dataset) => ({
+  const datasets: Array<Record<string, any>> = props.definition.datasets.map((dataset) => ({
     ...dataset,
     data: Array.isArray(dataset.data) ? [...dataset.data] : dataset.data,
   }))
@@ -72,9 +75,9 @@ const render = async () => {
   }
   const hidden = new Map<string, boolean>()
   chart.data.datasets.forEach((dataset: any, index: number) => {
-    if (dataset?.label) hidden.set(dataset.label, !chart.isDatasetVisible(index))
+    if (dataset?.label) hidden.set(seriesId(dataset), !chart.isDatasetVisible(index))
   })
-  datasets.forEach((dataset) => { if (hidden.has(String(dataset.label))) dataset.hidden = hidden.get(String(dataset.label)) })
+  datasets.forEach((dataset) => { if (hidden.has(seriesId(dataset))) dataset.hidden = hidden.get(seriesId(dataset)) })
   chart.data.labels = props.definition.labels
   chart.data.datasets = datasets
   chart.options.scales.y = yScale()

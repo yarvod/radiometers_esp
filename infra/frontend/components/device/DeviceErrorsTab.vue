@@ -4,7 +4,7 @@
       <h3>Ошибки устройства</h3>
       <span class="badge">{{ total }}</span>
     </div>
-    <div class="inline fields">
+    <div class="field-grid max-three">
       <label class="compact">С
         <input type="datetime-local" class="date-input" v-model="filters.from" />
       </label>
@@ -18,8 +18,6 @@
           <option value="cleared">Cleared</option>
         </select>
       </label>
-    </div>
-    <div class="inline fields">
       <label class="compact">Название
         <input type="text" v-model="filters.name" placeholder="code" />
       </label>
@@ -39,7 +37,7 @@
       <span class="muted" v-if="status">{{ status }}</span>
     </div>
     <p class="muted" v-if="loading">Загрузка...</p>
-    <div v-else-if="events.length === 0" class="muted">Ошибок не найдено</div>
+    <p v-else-if="events.length === 0" class="muted">Ошибок не найдено</p>
     <div v-else class="error-list">
       <div v-for="event in events" :key="event.id" class="error-item">
         <div class="error-head">

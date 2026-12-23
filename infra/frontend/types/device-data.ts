@@ -1,5 +1,35 @@
 import type { AtmosphereConfig } from './device'
 
+export type CorrectionFlag = 'no_reference' | 'high_opacity' | 'opacity_undefined' | 'unphysical'
+
+/** What the calibration of a day was refined by. */
+export type CorrectionReference = 'gnss' | 'mixed' | 'soundings'
+
+/** Tb = a * U + b of one day, refined by the reference days before it. */
+export type CorrectionDay = {
+  /** UTC date, YYYY-MM-DD */
+  date: string
+  /** Refined a and b; null without enough reference days */
+  slope: number | null
+  intercept: number | null
+  /** a and b of the device calibration */
+  calibration_slope: number | null
+  calibration_intercept: number | null
+  /** Device calibration minus truth, K; load_error is null without load data */
+  sky_error: number | null
+  load_error: number | null
+  reference: CorrectionReference | null
+  reference_days: number
+}
+
+export type CorrectionInfo = {
+  available: boolean
+  reason: 'no_stations' | 'no_calibration' | null
+  window_days: number
+  min_days: number
+  days: Partial<Record<'adc2' | 'adc3', CorrectionDay[]>>
+}
+
 export type MeasurementPoint = {
   timestamp: string
   timestamp_ms: number | null
@@ -25,6 +55,10 @@ export type MeasurementPoint = {
   cal_brightness_temp1: number | null
   cal_brightness_temp2: number | null
   cal_brightness_temp3: number | null
+  corrected_brightness_temp2: number | null
+  corrected_brightness_temp3: number | null
+  correction_flags2: CorrectionFlag[]
+  correction_flags3: CorrectionFlag[]
 }
 
 export type TempOutlierFilterStats = {
@@ -107,6 +141,10 @@ export type AtmosphereMeasurementPoint = {
   pwv1: number | null
   pwv2: number | null
   pwv3: number | null
+  corrected_tau2: number | null
+  corrected_tau3: number | null
+  corrected_pwv2: number | null
+  corrected_pwv3: number | null
 }
 export type AtmosphereResponse = {
   config: AtmosphereConfig
@@ -119,6 +157,7 @@ export type AtmosphereResponse = {
   bucket_label: string
   aggregated: boolean
   temp_outlier_filter?: TempOutlierFilterStats
+  correction: CorrectionInfo
 }
 
 export type DeviceHistoryResponse = MeasurementsResponse & {

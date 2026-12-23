@@ -19,20 +19,22 @@
       <span class="chip subtle">GPS time: {{ timeLabel }}</span>
     </div>
 
-    <div class="form-group">
-      <label>Mode</label>
-      <select :value="form.mode" @change="onModeChange">
-        <option value="base_time_60">BASE TIME 60</option>
-        <option value="base">BASE</option>
-        <option value="rover_uav">ROVER UAV</option>
-        <option value="keep">Keep current</option>
-      </select>
-    </div>
+    <div class="control-columns">
+      <div class="form-group">
+        <label>Mode</label>
+        <select :value="form.mode" @change="onModeChange">
+          <option value="base_time_60">BASE TIME 60</option>
+          <option value="base">BASE</option>
+          <option value="rover_uav">ROVER UAV</option>
+          <option value="keep">Keep current</option>
+        </select>
+      </div>
 
-    <div class="form-group">
-      <label>RTCM codes</label>
-      <input :value="form.rtcmText" placeholder="1004,1006,1033" @input="onRtcmInput" />
-      <p class="muted">По умолчанию: 1004, 1006, 1033. Команда применяется на Unicore COM2 через MQTT.</p>
+      <div class="form-group">
+        <label>RTCM codes</label>
+        <input :value="form.rtcmText" placeholder="1004,1006,1033" @input="onRtcmInput" />
+        <p class="muted">По умолчанию: 1004, 1006, 1033. Команда применяется на Unicore COM2 через MQTT.</p>
+      </div>
     </div>
 
     <div class="actions">

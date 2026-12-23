@@ -7,22 +7,17 @@
         <span v-else-if="state.meteoOnline" class="badge success">онлайн</span>
         <span v-else class="badge danger">офлайн</span>
       </div>
-      <div v-if="!hasMeteo" class="muted" style="padding:1rem">
+      <p v-if="!hasMeteo" class="muted">
         Метеостанция не зарегистрирована. История появится после первого успешного опроса WN90LP.
-      </div>
-      <table v-else class="data-table" style="margin-top:.5rem">
-        <tbody>
-          <tr><td class="label-cell">Температура</td><td>{{ live('meteoTemp', 1, ' °C') }}</td></tr>
-          <tr><td class="label-cell">Влажность</td><td>{{ live('meteoHumidity', 0, ' %') }}</td></tr>
-          <tr><td class="label-cell">Давление</td><td>{{ live('meteoPressure', 1, ' hPa') }}</td></tr>
-          <tr><td class="label-cell">Ветер</td><td>{{ windLabel }}</td></tr>
-          <tr><td class="label-cell">Порывы</td><td>{{ live('meteoGustSpeed', 1, ' м/с') }}</td></tr>
-          <tr><td class="label-cell">Осадки</td><td>{{ live('meteoRainfall', 1, ' мм') }}</td></tr>
-          <tr><td class="label-cell">Освещённость</td><td>{{ live('meteoLight', 0, ' лк') }}</td></tr>
-          <tr><td class="label-cell">УФ-индекс</td><td>{{ live('meteoUvi', 1, '') }}</td></tr>
-          <tr v-if="state.meteoTimestampMs"><td class="label-cell">Последний опрос</td><td class="muted">{{ new Date(state.meteoTimestampMs).toLocaleString() }}</td></tr>
-        </tbody>
-      </table>
+      </p>
+      <template v-else>
+        <div class="temps readings">
+          <div v-for="item in readings" :key="item.label" class="temp-card">
+            <div class="temp-title">{{ item.label }}</div><div class="temp-value">{{ item.value }}</div>
+          </div>
+        </div>
+        <p v-if="state.meteoTimestampMs" class="muted">Последний опрос: {{ new Date(state.meteoTimestampMs).toLocaleString() }}</p>
+      </template>
       <div class="divider"></div>
       <h4>Интервалы WN90LP</h4>
       <div class="meteo-config-grid">
@@ -71,6 +66,16 @@ const windLabel = computed(() => {
   const speedText = Number.isFinite(speed) ? `${speed.toFixed(1)} м/с` : '—'
   return Number.isFinite(direction) ? `${speedText}, ${direction.toFixed(0)}°` : speedText
 })
+const readings = computed(() => [
+  { label: 'Температура', value: live('meteoTemp', 1, ' °C') },
+  { label: 'Влажность', value: live('meteoHumidity', 0, ' %') },
+  { label: 'Давление', value: live('meteoPressure', 1, ' hPa') },
+  { label: 'Ветер', value: windLabel.value },
+  { label: 'Порывы', value: live('meteoGustSpeed', 1, ' м/с') },
+  { label: 'Осадки', value: live('meteoRainfall', 1, ' мм') },
+  { label: 'Освещённость', value: live('meteoLight', 0, ' лк') },
+  { label: 'УФ-индекс', value: live('meteoUvi', 1, '') },
+])
 
 const seedConfig = () => {
   const poll = Number(props.state?.meteoPollIntervalS)
@@ -111,6 +116,7 @@ onMounted(seedConfig)
 </script>
 
 <style scoped>
+.temps.readings { grid-template-columns: repeat(auto-fill, minmax(max(120px, (100% - 30px) / 4), 1fr)); }
 .meteo-config-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

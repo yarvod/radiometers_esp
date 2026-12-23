@@ -83,7 +83,7 @@
           <button class="btn ghost sm" @click="closeCreate" :disabled="isSampling">Закрыть</button>
         </div>
 
-        <div class="inline fields">
+        <div class="field-grid">
           <label class="compact">Время замера, с
             <input type="number" min="1" max="120" step="1" v-model.number="form.durationSec" />
           </label>
@@ -96,7 +96,7 @@
           <label class="compact">T {{ adcLabel('adc3', 'ADC3') }}, C
             <input type="number" step="0.1" v-model.number="form.t_adc3" />
           </label>
-          <button class="btn ghost sm" type="button" @click="applyBoundRadiometerTemps">
+          <button class="btn ghost" type="button" @click="applyBoundRadiometerTemps">
             Взять T радиометров
           </button>
         </div>
@@ -109,7 +109,7 @@
 
         <div class="calibration-steps">
           <div class="calibration-step">
-            <div class="card-head compact-head">
+            <div class="card-head">
               <h4>Нагрузка 1</h4>
               <span class="badge">{{ samples1.length }} samples</span>
             </div>
@@ -129,7 +129,7 @@
           </div>
 
           <div class="calibration-step">
-            <div class="card-head compact-head">
+            <div class="card-head">
               <h4>Нагрузка 2</h4>
               <span class="badge">{{ samples2.length }} samples</span>
             </div>
@@ -627,8 +627,14 @@ onBeforeUnmount(stopSample)
   text-transform: uppercase;
 }
 
+.table td > div {
+  white-space: nowrap;
+}
+
 .calibration-modal {
-  width: min(1040px, 96vw);
+  width: min(1040px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .calibration-steps {
@@ -638,13 +644,13 @@ onBeforeUnmount(stopSample)
 }
 
 .calibration-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
-}
-
-.compact-head {
-  margin-bottom: 8px;
 }
 
 .sample-grid,
@@ -666,14 +672,9 @@ onBeforeUnmount(stopSample)
   flex-wrap: nowrap;
 }
 
-textarea {
-  width: 100%;
-  resize: vertical;
-}
-
 @media (max-width: 760px) {
   .calibration-steps {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

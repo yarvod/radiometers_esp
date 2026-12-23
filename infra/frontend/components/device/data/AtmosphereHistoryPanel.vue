@@ -1,31 +1,29 @@
 <template>
-  <div class="chart-stack">
-    <HistoryLineChart :definition="teff" />
-    <HistoryLineChart :definition="tau">
-      <template #controls>
-        <div class="inline fields compact-controls">
-          <label class="checkbox"><input :checked="average" type="checkbox" :disabled="stations.length === 0" @change="$emit('update:average', ($event.target as HTMLInputElement).checked)" /><span>Усреднить</span></label>
-          <label class="compact">Станция
-            <select :value="primaryStation" :disabled="average || stations.length === 0" @change="$emit('update:primaryStation', ($event.target as HTMLSelectElement).value)">
-              <option v-for="station in stations" :key="station.station_id" :value="station.station_id">{{ stationLabel(station) }}</option>
-            </select>
-          </label>
+  <HistoryLineChart :definition="teff" />
+  <HistoryLineChart :definition="tau">
+    <template #controls>
+      <div class="chart-station">
+        <label class="checkbox"><input :checked="average" type="checkbox" :disabled="stations.length === 0" @change="$emit('update:average', ($event.target as HTMLInputElement).checked)" /><span>Усреднить</span></label>
+        <label class="compact">Станция
+          <select :value="primaryStation" :disabled="average || stations.length === 0" @change="$emit('update:primaryStation', ($event.target as HTMLSelectElement).value)">
+            <option v-for="station in stations" :key="station.station_id" :value="station.station_id">{{ stationLabel(station) }}</option>
+          </select>
+        </label>
+      </div>
+    </template>
+  </HistoryLineChart>
+  <HistoryLineChart class="chart-wide" :definition="pwv">
+    <template #controls><span v-if="pwvStatus" class="muted">{{ pwvStatus }}</span></template>
+    <template #before>
+      <div class="gnss-panel">
+        <div v-if="gnssDatasets.length" class="chip-select">
+          <button v-for="item in gnssDatasets" :key="item.id" class="chip-option" :class="{ selected: selectedGnssIds.includes(item.id) }" type="button" @click="$emit('toggle-gnss', item.id)">{{ item.name }} · {{ item.measurement_count }}</button>
         </div>
-      </template>
-    </HistoryLineChart>
-    <HistoryLineChart :definition="pwv">
-      <template #controls><span v-if="pwvStatus" class="muted">{{ pwvStatus }}</span></template>
-      <template #before>
-        <div class="gnss-panel">
-          <div v-if="gnssDatasets.length" class="chip-select">
-            <button v-for="item in gnssDatasets" :key="item.id" class="chip-option" :class="{ selected: selectedGnssIds.includes(item.id) }" type="button" @click="$emit('toggle-gnss', item.id)">{{ item.name }} · {{ item.measurement_count }}</button>
-          </div>
-          <p v-else class="muted">GNSS источники добавляются во вкладке GPS</p>
-          <p v-if="gnssStatus" class="muted">{{ gnssStatus }}</p>
-        </div>
-      </template>
-    </HistoryLineChart>
-  </div>
+        <p v-else class="muted">GNSS источники добавляются во вкладке GPS</p>
+        <p v-if="gnssStatus" class="muted">{{ gnssStatus }}</p>
+      </div>
+    </template>
+  </HistoryLineChart>
 </template>
 
 <script setup lang="ts">

@@ -17,7 +17,7 @@ def _finite(value: float | None) -> bool:
     return value is not None and math.isfinite(value)
 
 
-def _bound_temperature(
+def bound_temperature(
     point: MeasurementPoint,
     role: str,
     temp_addresses: Sequence[str],
@@ -86,6 +86,25 @@ def _temperature_matched_calibration(
     return best or fallback
 
 
+def select_coefficients(
+    calibrations: Sequence[RadiometerCalibration],
+    timestamp: datetime,
+    channel: int,
+    current_temp_c: float | None,
+) -> tuple[float, float] | None:
+    """Slope and intercept that `apply_brightness_temperatures` uses at this moment."""
+    ordered = sorted(calibrations, key=lambda item: _normalize_dt(item.created_at))
+    if not ordered:
+        return None
+    ts = _normalize_dt(timestamp)
+    last_idx = max(sum(_normalize_dt(item.created_at) <= ts for item in ordered) - 1, 0)
+    cal = _temperature_matched_calibration(ordered, last_idx, channel, current_temp_c)
+    if cal is None:
+        return None
+    slope, intercept = _channel_coefficients(cal, channel)
+    return float(slope), float(intercept)
+
+
 def apply_brightness_temperatures(
     points: list[MeasurementPoint],
     calibrations: Sequence[RadiometerCalibration],
@@ -106,7 +125,7 @@ def apply_brightness_temperatures(
             cal_idx += 1
 
         for channel in (1, 2, 3):
-            current_temp = _bound_temperature(point, f"radiometer_adc{channel}", addresses, bindings)
+            current_temp = bound_temperature(point, f"radiometer_adc{channel}", addresses, bindings)
             cal = _temperature_matched_calibration(ordered, cal_idx, channel, current_temp)
             if cal is None:
                 continue

@@ -6,6 +6,7 @@ from typing import Sequence
 
 from app.domain.entities import Device, DeviceGpsConfig
 from app.repositories.interfaces import DeviceRepository
+from app.services.correction import normalize_correction_config
 
 
 VALID_BAND_MODES = {"auto", "off", "2mm", "3mm", "manual"}
@@ -162,6 +163,7 @@ class DeviceService:
                 "tau_average": bool(atmosphere_config.get("tau_average", False)),
                 "season": season,
                 "bands": bands,
+                "correction": normalize_correction_config(atmosphere_config.get("correction")),
             }
         return await self._devices.update(
             device_id=device_id,

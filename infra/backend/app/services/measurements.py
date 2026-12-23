@@ -163,6 +163,13 @@ class MeasurementService:
         )
         return points, raw_count, bucket_seconds, self._format_bucket(bucket_seconds), True
 
+    async def list_averaged(
+        self, device_id: str, start: datetime, end: datetime, limit: int, bucket_seconds: int
+    ) -> Sequence[MeasurementPoint]:
+        return await self._measurements.list_aggregated(
+            device_id=device_id, start=start, end=end, bucket_seconds=bucket_seconds, limit=limit
+        )
+
     async def list_series_with_temp_outlier_filter(
         self,
         device_id: str,
