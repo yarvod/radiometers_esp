@@ -363,3 +363,55 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.card-head {
+  flex-wrap: wrap;
+}
+.card-head h3 {
+  flex: 1 1 0;
+}
+.header h1,
+.header h2,
+.header p,
+.card-head h3,
+.modal-head h3,
+.modal-head p {
+  margin: 0;
+}
+.header p {
+  margin-top: 4px;
+}
+.header .actions {
+  align-items: flex-end;
+}
+.header .actions .btn {
+  min-height: 46px;
+}
+.stations-page .search-field {
+  flex: 1;
+  min-width: 0;
+}
+.stations-page .search-input {
+  min-width: 0;
+}
+.table td:nth-child(3),
+.table td:nth-child(5) {
+  white-space: nowrap;
+}
+@media (min-width: 1100px) {
+  .table td .small {
+    white-space: nowrap;
+  }
+}
+.modal {
+  max-height: 100%;
+  overflow-y: auto;
+}
+.modal > * {
+  flex-shrink: 0;
+}
+.stations-page .stations-map {
+  min-height: min(420px, 60vh);
+}
+</style>

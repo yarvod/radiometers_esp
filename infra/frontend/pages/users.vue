@@ -192,3 +192,45 @@ async function confirmDelete() {
 
 onMounted(loadUsers)
 </script>
+
+<style scoped>
+.card-head {
+  flex-wrap: wrap;
+}
+.card-head h3 {
+  flex: 1 1 0;
+}
+.header h1,
+.header h2,
+.header p,
+.card-head h3 {
+  margin: 0;
+}
+.header p {
+  margin-top: 4px;
+}
+/* Keep the title next to the back button instead of floating mid-row. */
+.header > div {
+  flex: 1 1 200px;
+}
+.header .back {
+  align-self: center;
+}
+.table td strong {
+  overflow-wrap: anywhere;
+}
+.table td:nth-child(2) {
+  white-space: nowrap;
+}
+.modal {
+  max-height: 100%;
+  overflow-y: auto;
+}
+.modal > * {
+  flex-shrink: 0;
+}
+.modal .badge {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+</style>

@@ -73,3 +73,20 @@ function go(id: string) {
 
 onMounted(loadDevices)
 </script>
+
+<style scoped>
+.header h1,
+.header p {
+  margin: 0;
+}
+.header p {
+  margin-top: 4px;
+}
+.device-head .title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-head .chip {
+  flex-shrink: 0;
+}
+</style>
