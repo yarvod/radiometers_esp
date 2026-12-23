@@ -226,3 +226,96 @@ onMounted(() => {
   loadConfig()
 })
 </script>
+
+<style scoped>
+.card-head {
+  flex-wrap: wrap;
+}
+.card-head h3 {
+  flex: 1 1 0;
+}
+.header h1,
+.header h2,
+.header p,
+.card-head h3 {
+  margin: 0;
+}
+.header p {
+  margin-top: 4px;
+}
+.schedule-page {
+  container-type: inline-size;
+}
+.fields > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fields input {
+  font-size: 16px;
+  font-weight: 400;
+}
+.schedule-page .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.schedule-page .search-field {
+  flex: 1;
+  min-width: 0;
+}
+.schedule-page .search-input {
+  min-width: 0;
+}
+/* Names wrap, so the action buttons stay visible without scrolling the table. */
+.schedule-page .table {
+  min-width: 0;
+}
+.schedule-page .table th,
+.schedule-page .table td {
+  padding-inline: 8px;
+}
+.schedule-page .table td:nth-child(2) {
+  overflow-wrap: break-word;
+}
+.schedule-page .table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+@container (max-width: 860px) {
+  .schedule-page .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* In one column the 50-row list would push the selected stations far down. */
+  .schedule-page .grid > .card:first-child .table-wrap {
+    max-height: 480px;
+    overflow-y: auto;
+  }
+}
+@container (max-width: 480px) {
+  .schedule-page .table,
+  .schedule-page .table tbody {
+    display: block;
+  }
+  .schedule-page .table thead {
+    display: none;
+  }
+  .schedule-page .table-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .schedule-page .table td {
+    grid-column: 1;
+    padding: 0;
+    border-bottom: none;
+  }
+  .schedule-page .table td:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: auto;
+  }
+}
+</style>

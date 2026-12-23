@@ -78,3 +78,19 @@ async function submit() {
 
 onMounted(loadStatus)
 </script>
+
+<style scoped>
+.auth-page .card-head {
+  flex-wrap: wrap;
+}
+.card-head h2,
+.auth-card p {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  /* .auth-shell already provides the page gutter. */
+  .auth-page {
+    padding-inline: 0;
+  }
+}
+</style>

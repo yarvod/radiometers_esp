@@ -715,3 +715,66 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.card-head {
+  flex-wrap: wrap;
+}
+.card-head h3 {
+  flex: 1 1 0;
+}
+.header h1,
+.header h2,
+.header p,
+.card-head h3,
+.modal-head h3 {
+  margin: 0;
+}
+.header p {
+  margin-top: 4px;
+}
+.header .back {
+  align-self: center;
+}
+/* A plain 1fr track grows to the tables' min-width and drags the whole page with it. */
+.station-page .station-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.fields {
+  align-items: flex-end;
+}
+.fields > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fields input {
+  height: 46px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.fields > .btn {
+  flex: 0 0 auto;
+  min-height: 46px;
+}
+.station-page .table {
+  min-width: 560px;
+}
+.station-page .table td {
+  white-space: nowrap;
+}
+.station-page .table td:nth-child(4) {
+  white-space: normal;
+}
+.job-status .btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.modal {
+  max-height: 100%;
+  overflow-y: auto;
+}
+.modal > * {
+  flex-shrink: 0;
+}
+</style>
