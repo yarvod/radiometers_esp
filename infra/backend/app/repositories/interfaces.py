@@ -12,6 +12,7 @@ from app.domain.entities import (
     ErrorEvent,
     GnssData,
     GnssDataMeasurementPoint,
+    GnssLocation,
     Measurement,
     MeasurementPoint,
     MeteoReading,
@@ -41,7 +42,15 @@ class DeviceRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    async def touch(self, device_id: str, seen_at: datetime) -> Device:
+    async def touch(
+        self, device_id: str, seen_at: datetime, gnss_location: GnssLocation | None = None
+    ) -> Device:
+        raise NotImplementedError
+
+    @abstractmethod
+    async def set_manual_location(
+        self, device_id: str, latitude: float | None, longitude: float | None
+    ) -> Device | None:
         raise NotImplementedError
 
     @abstractmethod

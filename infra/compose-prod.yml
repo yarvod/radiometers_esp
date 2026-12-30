@@ -135,11 +135,6 @@ services:
   frontend:
     image: ${IMAGE_NAME:-ghcr.io/yarvod/esp-frontend:latest}
     restart: unless-stopped
-    environment:
-      NUXT_PUBLIC_MQTT_URL: ${NUXT_PUBLIC_MQTT_URL:-wss://yoowee.ru/mqtt}
-      NUXT_PUBLIC_MQTT_USER: ${MQTT_USER}
-      NUXT_PUBLIC_MQTT_PASSWORD: ${MQTT_PASSWORD}
-      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-https://yoowee.ru}
     ports:
       - "3000:3000"
     depends_on:

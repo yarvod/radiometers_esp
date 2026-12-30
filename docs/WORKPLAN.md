@@ -12,6 +12,17 @@
 - [x] Deploy graceful MQTT worker shutdown and verify shorter backup pause (104.8s to 62.3s).
 - [x] Remove already uploaded local archives after switching retention to zero.
 
+## Public site, demo and device map
+
+Released on 2026-12-31.
+
+- [x] Deploy backend and frontend together: the new frontend takes the MQTT
+  credentials from the API. Migration `00024` only adds nullable columns.
+- [ ] After the deploy open `https://astro-lab.space` and `https://yoowee.ru`, sign
+  in on both and check live data: the page must use the API of its own domain.
+- [ ] Check on production that coordinates of the devices appear after the first
+  messages with a GNSS fix.
+
 ## Device page rollout
 
 S3 recovery backend and migration `00023` are deployed on production. The API,

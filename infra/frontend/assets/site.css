@@ -1,0 +1,16 @@
+/* Shared type and rhythm of the public page. */
+.site { --gutter: clamp(20px, 4vw, 64px); }
+.site h2 {
+  margin: 0;
+  font-size: clamp(30px, 3.9vw, 56px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.032em;
+  color: var(--text-strong);
+  text-wrap: balance;
+}
+.site p { font-size: clamp(16px, 1.2vw, 18px); line-height: 1.6; text-wrap: pretty; }
+.site section { scroll-margin-top: 56px; }
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site) { scroll-behavior: smooth; }
+}

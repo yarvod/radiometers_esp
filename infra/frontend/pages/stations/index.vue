@@ -2,131 +2,189 @@
   <div class="page stations-page">
     <div class="header">
       <div>
-        <h1>Станции зондирования</h1>
-        <p class="muted">Источники с координатами, используемые для обновления профилей.</p>
+        <h1>{{ t.title }}</h1>
+        <p class="muted">{{ t.lead }}</p>
       </div>
-      <div class="actions">
-        <div class="form-group">
-          <label class="muted small">Дата/время (UTC)</label>
-          <input type="datetime-local" v-model="refreshForm.datetimeLocal" step="10800" />
-        </div>
-        <button class="btn ghost" @click="openMapModal" :disabled="mapLoading">Посмотреть на карте</button>
-        <button class="btn primary" @click="refreshStations" :disabled="refreshing">Обновить список</button>
-      </div>
-    </div>
-    <div class="search-row">
-      <div class="search-field">
-        <span class="search-icon">🔎</span>
-        <input
-          type="text"
-          class="search-input"
-          v-model="searchQuery"
-          placeholder="Поиск по названию или ID"
-        />
-        <button v-if="searchQuery" class="btn ghost sm" @click="clearSearch">Очистить</button>
-      </div>
+      <button class="btn" type="button" :disabled="mapLoading" @click="openMapModal"><UiIcon name="map" />{{ t.onMap }}</button>
     </div>
 
-    <p class="muted" v-if="statusMessage">{{ statusMessage }}</p>
-    <p class="muted" v-if="refreshing">Идет обновление данных…</p>
+    <div class="card">
+      <div class="toolbar">
+        <label class="search-field">
+          <UiIcon name="search" />
+          <input type="text" class="search-input" v-model="searchQuery" :placeholder="t.searchHint" :aria-label="t.search" />
+          <button v-if="searchQuery" type="button" class="btn ghost icon sm" :aria-label="t.clearSearch" :title="t.clear" @click="clearSearch"><UiIcon name="close" /></button>
+        </label>
+        <form class="refresh" novalidate @submit.prevent="refreshStations">
+          <label class="compact">{{ t.listDate }}
+            <input type="datetime-local" v-model="refreshForm.datetimeLocal" step="10800" />
+          </label>
+          <button class="btn primary" type="submit" :disabled="refreshing">
+            <span v-if="refreshing" class="loading-spinner" aria-hidden="true"></span>
+            {{ refreshing ? t.refreshing : t.refresh }}
+          </button>
+        </form>
+      </div>
+      <p v-if="statusMessage" class="note" :class="statusFailed ? 'error' : 'ok'" role="status">{{ statusMessage() }}</p>
 
-    <div class="card table-card">
-      <div class="card-head">
-        <h3>Список станций</h3>
-        <span class="badge success">{{ total }}</span>
-      </div>
-      <div v-if="loading" class="loading-row">
-        <span class="muted">Загружаем станции…</span>
-        <span class="loading-bar"></span>
-      </div>
-      <div v-if="stations.length === 0" class="muted empty">
-        {{ searchQuery ? 'Нет станций по запросу' : 'Нет станций' }}
-      </div>
-      <div v-else class="table-wrap">
-        <table class="table">
+      <UiState v-if="loadError" kind="error" retry @retry="loadStations">{{ loadError() }}</UiState>
+      <UiState v-else-if="loading && stations.length === 0" kind="loading">{{ t.loading }}</UiState>
+      <UiState v-else-if="stations.length === 0" kind="empty">{{ searchQuery ? t.notFound : t.empty }}</UiState>
+      <div v-else class="table-wrap" :aria-busy="loading">
+        <table class="table stack interactive">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Название</th>
-              <th>Координаты</th>
-              <th>Источник</th>
-              <th>Обновлено</th>
+              <th>{{ t.station }}</th>
+              <th>{{ t.coordinates }}</th>
+              <th>{{ t.source }}</th>
+              <th>{{ t.updated }}</th>
+              <th>{{ t.created }}</th>
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="station in stations"
               :key="station.station_id"
-              class="table-row"
               tabindex="0"
               @click="openStation(station.station_id)"
               @keydown.enter="openStation(station.station_id)"
             >
               <td>
-                <strong>{{ station.station_id }}</strong>
-                <div class="muted small">Создано: {{ formatDate(station.created_at) }}</div>
+                <div>
+                  <strong>{{ station.name || '—' }}</strong>
+                  <div class="muted small">{{ station.station_id }}</div>
+                </div>
               </td>
-              <td>{{ station.name || '—' }}</td>
-              <td>{{ formatCoords(station.lat, station.lon) }}</td>
-              <td><span class="chip subtle">{{ station.src || '—' }}</span></td>
-              <td>{{ station.updated_at ? formatDate(station.updated_at) : '—' }}</td>
+              <td :data-label="t.coordinates" class="nowrap">{{ formatCoords(station.lat, station.lon) }}</td>
+              <td :data-label="t.source">{{ station.src || '—' }}</td>
+              <td :data-label="t.updated" class="nowrap">{{ station.updated_at ? formatDate(station.updated_at) : '—' }}</td>
+              <td :data-label="t.created" class="nowrap">{{ formatDate(station.created_at) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <div class="pagination" v-if="total > 0">
-        <div class="muted">
-          Показано {{ rangeStart }}–{{ rangeEnd }} из {{ total }}
-        </div>
+      <div v-if="total > 0" class="pagination">
+        <div class="muted">{{ t.range(rangeStart, rangeEnd, total) }}</div>
         <div class="pager">
-          <button class="btn ghost sm" :disabled="page <= 1" @click="goPage(page - 1)">←</button>
-          <span class="chip subtle">{{ page }} / {{ pageCount }}</span>
-          <button class="btn ghost sm" :disabled="page >= pageCount" @click="goPage(page + 1)">→</button>
+          <button class="btn ghost icon sm" type="button" :aria-label="t.previousPage" :disabled="page <= 1" @click="goPage(page - 1)"><UiIcon name="left" /></button>
+          <span>{{ page }} / {{ pageCount }}</span>
+          <button class="btn ghost icon sm" type="button" :aria-label="t.nextPage" :disabled="page >= pageCount" @click="goPage(page + 1)"><UiIcon name="right" /></button>
         </div>
       </div>
     </div>
 
-    <div v-if="mapModalOpen" class="modal-backdrop" @click.self="closeMapModal">
-      <div class="modal stations-map-modal">
-        <div class="modal-head">
-          <div>
-            <h3>Станции на карте</h3>
-            <p class="muted">{{ mapStatus || `Показано станций: ${mapStationPoints.length}` }}</p>
-          </div>
-          <button class="btn ghost" @click="closeMapModal">Закрыть</button>
-        </div>
-        <div ref="mapEl" class="stations-map"></div>
-      </div>
-    </div>
+    <UiModal v-if="mapModalOpen" :title="t.mapTitle" width="1120px" @close="closeMapModal">
+      <template #subtitle>{{ mapStatus ? mapStatus() : t.count(mapStationPoints.length) }}</template>
+      <div ref="mapEl" class="stations-map"></div>
+    </UiModal>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { Map as LeafletMap, Marker } from 'leaflet'
+import type { Map as LeafletMap, Marker, Popup } from 'leaflet'
+import { apiErrorText } from '~/utils/apiError'
 
 definePageMeta({ layout: 'admin' })
-useHead({ title: 'Станции зондирования' })
+const { locale } = useLocale()
+const t = useText({
+  ru: {
+    title: 'Станции зондирования',
+    lead: 'Аэрологические станции, профили которых идут в расчёт.',
+    onMap: 'На карте',
+    search: 'Поиск станции',
+    searchHint: 'Название или ID',
+    clearSearch: 'Очистить поиск',
+    clear: 'Очистить',
+    listDate: 'Список на дату, UTC',
+    refresh: 'Обновить список',
+    refreshing: 'Обновляем…',
+    refreshed: 'Список станций обновлён',
+    loading: 'Загружаем станции…',
+    notFound: 'По запросу ничего не нашлось',
+    empty: 'Станций пока нет, обновите список',
+    station: 'Станция',
+    coordinates: 'Координаты',
+    source: 'Источник',
+    updated: 'Обновлено',
+    created: 'Создано',
+    range: (from: number, to: number, total: number) => `${from}–${to} из ${total}`,
+    previousPage: 'Предыдущая страница',
+    nextPage: 'Следующая страница',
+    mapTitle: 'Станции на карте',
+    count: (n: number) => `Станций: ${n}`,
+    mapLoading: 'Загружаем станции для карты…',
+    unplaced: (n: number) => `Без координат: ${n}`,
+    nothingToShow: 'У станций нет координат для отображения',
+    unnamed: 'Без названия',
+    closePopup: 'Закрыть',
+    loadFailed: 'Не удалось загрузить станции',
+    mapFailed: 'Не удалось загрузить станции для карты',
+    refreshFailed: 'Не удалось обновить список',
+  },
+  en: {
+    title: 'Sounding stations',
+    lead: 'Upper-air stations whose profiles are used in the calculations.',
+    onMap: 'Show on map',
+    search: 'Search for a station',
+    searchHint: 'Name or ID',
+    clearSearch: 'Clear search',
+    clear: 'Clear',
+    listDate: 'List as of, UTC',
+    refresh: 'Update the list',
+    refreshing: 'Updating…',
+    refreshed: 'The station list is up to date',
+    loading: 'Loading stations…',
+    notFound: 'No stations match the search',
+    empty: 'No stations yet, update the list',
+    station: 'Station',
+    coordinates: 'Coordinates',
+    source: 'Source',
+    updated: 'Updated',
+    created: 'Created',
+    range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    mapTitle: 'Station map',
+    count: (n: number) => (n === 1 ? '1 station' : `${n} stations`),
+    mapLoading: 'Loading stations for the map…',
+    unplaced: (n: number) => `Without coordinates: ${n}`,
+    nothingToShow: 'None of the stations has coordinates',
+    unnamed: 'Unnamed',
+    closePopup: 'Close',
+    loadFailed: 'Could not load stations',
+    mapFailed: 'Could not load stations for the map',
+    refreshFailed: 'Could not update the list',
+  },
+})
+useHead(() => ({ title: t.value.title }))
 
 const { apiFetch } = useApi()
+const { cabinetPath } = useCabinet()
+
+/** Messages are functions, so that they follow a language switch. */
+type Message = (() => string) | null
 
 const stations = ref<any[]>([])
 const total = ref(0)
 const limit = ref(25)
 const offset = ref(0)
-const statusMessage = ref('')
-const loading = ref(false)
+const statusMessage = ref<Message>(null)
+const statusFailed = ref(false)
+const loadError = ref<Message>(null)
+const loading = ref(true)
 const refreshing = ref(false)
 const refreshForm = reactive({ datetimeLocal: '' })
 const searchQuery = ref('')
 const searchTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 const mapModalOpen = ref(false)
 const mapLoading = ref(false)
-const mapStatus = ref('')
+const mapStatus = ref<Message>(null)
 const mapStations = ref<any[]>([])
 const mapEl = ref<HTMLElement | null>(null)
 let mapInstance: LeafletMap | null = null
 let mapMarkers: Marker[] = []
+let renameZoom = () => {}
 
 const page = computed(() => Math.floor(offset.value / limit.value) + 1)
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / limit.value)))
@@ -168,7 +226,7 @@ function normalizeUtcInput(value: string) {
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString()
+  return new Date(value).toLocaleString(currentFormat(), { dateStyle: 'short', timeStyle: 'short' })
 }
 
 function formatCoords(lat?: number, lon?: number) {
@@ -195,9 +253,9 @@ async function loadStations() {
     const res = await apiFetch<any>(`/api/stations?limit=${limit.value}&offset=${offset.value}${suffix}`)
     stations.value = res.items || []
     total.value = res.total || 0
-    statusMessage.value = ''
+    loadError.value = null
   } catch (e: any) {
-    statusMessage.value = e?.message || 'Не удалось загрузить список станций'
+    loadError.value = () => apiErrorText(e, t.value.loadFailed)
   } finally {
     loading.value = false
   }
@@ -205,7 +263,7 @@ async function loadStations() {
 
 async function loadMapStations() {
   mapLoading.value = true
-  mapStatus.value = 'Загружаем станции для карты…'
+  mapStatus.value = () => t.value.mapLoading
   try {
     const queryParam = searchQuery.value.trim()
     const suffix = queryParam ? `&query=${encodeURIComponent(queryParam)}` : ''
@@ -222,9 +280,9 @@ async function loadMapStations() {
     } while (collected.length < expectedTotal)
     mapStations.value = collected
     const skipped = collected.length - mapStationPoints.value.length
-    mapStatus.value = skipped > 0 ? `Без координат: ${skipped}` : ''
+    mapStatus.value = skipped > 0 ? () => t.value.unplaced(skipped) : null
   } catch (e: any) {
-    mapStatus.value = e?.data?.detail || e?.message || 'Не удалось загрузить станции для карты'
+    mapStatus.value = () => apiErrorText(e, t.value.mapFailed)
     mapStations.value = []
   } finally {
     mapLoading.value = false
@@ -251,12 +309,16 @@ function destroyMap() {
   }
 }
 
+function namePopupButton(popup: Popup) {
+  popup.getElement()?.querySelector('.leaflet-popup-close-button')?.setAttribute('aria-label', t.value.closePopup)
+}
+
 async function renderMap() {
   if (!process.client || !mapModalOpen.value || !mapEl.value) return
   destroyMap()
   const points = mapStationPoints.value
   if (points.length === 0) {
-    mapStatus.value = mapStatus.value || 'У станций нет координат для отображения'
+    mapStatus.value ||= () => t.value.nothingToShow
     return
   }
   const L = await import('leaflet')
@@ -266,7 +328,10 @@ async function renderMap() {
     center: [centerLat, centerLon],
     zoom: points.length === 1 ? 6 : 3,
     scrollWheelZoom: true,
+    zoomControl: false,
   })
+  renameZoom = addZoomControl(L, mapInstance)
+  mapInstance.on('popupopen', ({ popup }) => namePopupButton(popup))
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
     attribution: '&copy; OpenStreetMap',
@@ -274,14 +339,13 @@ async function renderMap() {
   const bounds = L.latLngBounds([])
   const stationIcon = L.divIcon({
     className: 'station-map-marker',
-    html: '<span></span>',
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
   })
   points.forEach((station) => {
     const label = `${station.station_id}${station.name ? ` · ${station.name}` : ''}`
     const marker = L.marker([station.lat, station.lon], { icon: stationIcon })
-      .bindPopup(`<strong>${escapeHtml(station.station_id)}</strong><br>${escapeHtml(station.name || 'Без названия')}`)
+      .bindPopup(() => `<strong>${escapeHtml(station.station_id)}</strong><br>${escapeHtml(station.name || t.value.unnamed)}`)
       .bindTooltip(escapeHtml(label), { direction: 'top', offset: [0, -12] })
       .addTo(mapInstance!)
     mapMarkers.push(marker)
@@ -295,7 +359,7 @@ async function renderMap() {
 
 async function refreshStations() {
   refreshing.value = true
-  statusMessage.value = ''
+  statusMessage.value = null
   try {
     const payload: any = {}
     if (refreshForm.datetimeLocal) {
@@ -307,9 +371,11 @@ async function refreshStations() {
     }
     await apiFetch('/api/stations/refresh', { method: 'POST', body: payload })
     await loadStations()
-    statusMessage.value = 'Список станций обновлен'
+    statusFailed.value = false
+    statusMessage.value = () => t.value.refreshed
   } catch (e: any) {
-    statusMessage.value = e?.data?.detail || e?.message || 'Не удалось обновить станции'
+    statusFailed.value = true
+    statusMessage.value = () => apiErrorText(e, t.value.refreshFailed)
   } finally {
     refreshing.value = false
   }
@@ -327,7 +393,7 @@ function clearSearch() {
 }
 
 function openStation(id: string) {
-  navigateTo(`/stations/${id}`)
+  navigateTo(cabinetPath(`/stations/${encodeURIComponent(id)}`))
 }
 
 onMounted(() => {
@@ -337,6 +403,15 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   destroyMap()
+})
+
+watch(locale, () => {
+  renameZoom()
+  const opened = mapMarkers.find((marker) => marker.isPopupOpen())?.getPopup()
+  if (opened) {
+    opened.update()
+    namePopupButton(opened)
+  }
 })
 
 watch(
@@ -365,53 +440,18 @@ watch(
 </script>
 
 <style scoped>
-.card-head {
-  flex-wrap: wrap;
+.stations-page { max-width: 1280px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
+.toolbar .search-field { flex: 1 1 280px; }
+.refresh { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.refresh .compact { flex: 1 1 190px; }
+.nowrap { white-space: nowrap; }
+.stations-map { height: min(680px, 68dvh); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-3); }
+.stations-map :deep(.station-map-marker) {
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--shadow);
 }
-.card-head h3 {
-  flex: 1 1 0;
-}
-.header h1,
-.header h2,
-.header p,
-.card-head h3,
-.modal-head h3,
-.modal-head p {
-  margin: 0;
-}
-.header p {
-  margin-top: 4px;
-}
-.header .actions {
-  align-items: flex-end;
-}
-.header .actions .btn {
-  min-height: 46px;
-}
-.stations-page .search-field {
-  flex: 1;
-  min-width: 0;
-}
-.stations-page .search-input {
-  min-width: 0;
-}
-.table td:nth-child(3),
-.table td:nth-child(5) {
-  white-space: nowrap;
-}
-@media (min-width: 1100px) {
-  .table td .small {
-    white-space: nowrap;
-  }
-}
-.modal {
-  max-height: 100%;
-  overflow-y: auto;
-}
-.modal > * {
-  flex-shrink: 0;
-}
-.stations-page .stations-map {
-  min-height: min(420px, 60vh);
-}
+.stations-map :deep(.leaflet-popup-content) { margin: 10px 14px; font-size: 13px; line-height: 1.4; }
 </style>

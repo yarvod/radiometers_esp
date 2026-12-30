@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserOut(BaseModel):
@@ -56,12 +56,34 @@ class DeviceUpdateRequest(BaseModel):
     adc_labels: Optional[dict[str, str]] = None
 
 
+class GnssLocationOut(BaseModel):
+    latitude: float
+    longitude: float
+    altitude_m: Optional[float] = None
+
+
+class DeviceLocationOut(GnssLocationOut):
+    source: Literal["manual", "gnss"]
+
+
+class DeviceLocationUpdateRequest(BaseModel):
+    latitude: Optional[float] = Field(..., ge=-90, le=90, allow_inf_nan=False)
+    longitude: Optional[float] = Field(..., ge=-180, le=180, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def require_both_or_none(self) -> DeviceLocationUpdateRequest:
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must be set or cleared together")
+        return self
+
+
 class DeviceOut(BaseModel):
     id: str
     display_name: Optional[str] = None
     created_at: datetime
     last_seen_at: Optional[datetime] = None
     has_meteo: bool = False
+    location: Optional[DeviceLocationOut] = None
 
 
 class DeviceConfigOut(BaseModel):
@@ -76,6 +98,13 @@ class DeviceConfigOut(BaseModel):
     atmosphere_config: dict[str, object] = Field(default_factory=dict)
     adc_labels: dict[str, str] = Field(default_factory=dict)
     has_meteo: bool = False
+    location: Optional[DeviceLocationOut] = None
+    gnss_location: Optional[GnssLocationOut] = None
+
+
+class MqttCredentialsOut(BaseModel):
+    username: Optional[str] = None
+    password: Optional[str] = None
 
 
 class DeviceS3SyncConfigUpdateRequest(BaseModel):

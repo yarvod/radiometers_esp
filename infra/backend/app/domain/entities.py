@@ -5,6 +5,18 @@ from datetime import datetime
 from typing import Optional
 
 
+@dataclass(frozen=True)
+class GnssLocation:
+    latitude: float
+    longitude: float
+    altitude_m: Optional[float]
+
+
+@dataclass(frozen=True)
+class DeviceLocation(GnssLocation):
+    source: str
+
+
 @dataclass
 class Device:
     id: str
@@ -18,6 +30,29 @@ class Device:
     atmosphere_config: dict[str, object]
     adc_labels: dict[str, str]
     has_meteo: bool = False
+    manual_latitude: Optional[float] = None
+    manual_longitude: Optional[float] = None
+    gnss_location: Optional[GnssLocation] = None
+
+    @property
+    def location(self) -> Optional[DeviceLocation]:
+        if self.manual_latitude is not None and self.manual_longitude is not None:
+            # Atmosphere settings store 0 when the altitude was never entered.
+            altitude = self.atmosphere_config.get("altitude_m") or None
+            return DeviceLocation(
+                latitude=self.manual_latitude,
+                longitude=self.manual_longitude,
+                altitude_m=float(altitude) if isinstance(altitude, (int, float)) else None,
+                source="manual",
+            )
+        if self.gnss_location is not None:
+            return DeviceLocation(
+                latitude=self.gnss_location.latitude,
+                longitude=self.gnss_location.longitude,
+                altitude_m=self.gnss_location.altitude_m,
+                source="gnss",
+            )
+        return None
 
 
 @dataclass

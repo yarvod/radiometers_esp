@@ -1,0 +1,146 @@
+/*
+ * Colour tokens of the whole site. Day is snow under a clear sky, night is the
+ * blue hour over the mountains. Components use tokens only, never raw colours.
+ */
+:root {
+  color-scheme: light;
+
+  --bg: #edf2f7;
+  --surface: #ffffff;
+  --surface-2: #f4f7fa;
+  --surface-3: #e4ebf2;
+  --text: #22334a;
+  --text-strong: #0f1f33;
+  --muted: #56687c;
+  --border: #d5dfe9;
+  --border-strong: #afc0d1;
+
+  --accent: #1c69ba;
+  --accent-strong: #14528f;
+  --accent-soft: #e0ecf9;
+  --on-accent: #ffffff;
+  --glow: #f2995b;
+  --glow-strong: #e07f3a;
+  --on-glow: #2a1405;
+
+  --ok: #1a7349;
+  --ok-soft: #def3e7;
+  --ok-border: #a5d9bd;
+  --warn: #875200;
+  --warn-soft: #fdf0d9;
+  --warn-border: #edcf97;
+  --danger: #b32d2d;
+  --danger-soft: #fce7e6;
+  --danger-border: #efb5b2;
+  --info: #14528f;
+  --info-soft: #e0ecf9;
+  --info-border: #b2cfec;
+
+  /* The two receiver channels keep their colours everywhere. */
+  --band-2mm: #1c69ba;
+  --band-3mm: #c4602a;
+
+  --chart-grid: rgba(34, 51, 74, 0.12);
+  --chart-text: #56687c;
+  --chart-strong: #0f1f33;
+
+  --shadow: 0 1px 2px rgba(15, 31, 51, 0.06), 0 4px 14px rgba(15, 31, 51, 0.06);
+  --shadow-soft: 0 12px 34px rgba(15, 31, 51, 0.14);
+  --backdrop: rgba(15, 31, 51, 0.45);
+  --focus-ring: 0 0 0 3px rgba(28, 105, 186, 0.32);
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --font: 'Geologica Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Names used by older component styles. */
+  --card: var(--surface);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-surface-muted: var(--surface-3);
+  --font-display: var(--font);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0e1828;
+  --surface: #152236;
+  --surface-2: #1a2a41;
+  --surface-3: #24364f;
+  --text: #cfdbe8;
+  --text-strong: #f2f6fa;
+  --muted: #92a5bb;
+  --border: #283b55;
+  --border-strong: #456080;
+
+  --accent: #74b6f2;
+  --accent-strong: #9accf8;
+  --accent-soft: #1b3857;
+  --on-accent: #0b1726;
+  --glow: #ffb27d;
+  --glow-strong: #ffc59c;
+  --on-glow: #2a1405;
+
+  --ok: #72d3a0;
+  --ok-soft: #173c33;
+  --ok-border: #2a6350;
+  --warn: #f3c26c;
+  --warn-soft: #3b3022;
+  --warn-border: #69532d;
+  --danger: #ff9c96;
+  --danger-soft: #43252f;
+  --danger-border: #7a3e47;
+  --info: #9accf8;
+  --info-soft: #1b3857;
+  --info-border: #2f5880;
+
+  --band-2mm: #74b6f2;
+  --band-3mm: #ffb27d;
+
+  --chart-grid: rgba(207, 219, 232, 0.13);
+  --chart-text: #92a5bb;
+  --chart-strong: #f2f6fa;
+
+  --shadow: 0 1px 2px rgba(3, 8, 16, 0.3), 0 6px 18px rgba(3, 8, 16, 0.26);
+  --shadow-soft: 0 16px 40px rgba(3, 8, 16, 0.5);
+  --backdrop: rgba(4, 9, 17, 0.62);
+  --focus-ring: 0 0 0 3px rgba(116, 182, 242, 0.4);
+}
+
+/* OSM has no dark tiles: turn the light ones into a night map. The sepia, turned to blue, tints the grey land. */
+:root[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) contrast(0.8) sepia(0.8) hue-rotate(180deg) saturate(2.4) brightness(0.92);
+}
+.leaflet-container {
+  background: var(--surface-3);
+  font-family: var(--font);
+}
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--muted);
+}
+.leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+.leaflet-bar a,
+.leaflet-bar a.leaflet-disabled {
+  background: var(--surface);
+  border-bottom-color: var(--border);
+  color: var(--text-strong);
+}
+.leaflet-bar a:hover { background: var(--surface-3); color: var(--text-strong); }
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Theme change: the new page grows out of the switch (composables/useTheme.ts). */
+.theme-reveal::view-transition-old(root),
+.theme-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.theme-reveal::view-transition-old(root) { z-index: 0; }
+.theme-reveal::view-transition-new(root) { z-index: 1; }

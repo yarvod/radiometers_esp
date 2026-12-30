@@ -1,5 +1,38 @@
 # Changelog
 
+## 2026-12-30 — Public site, demo cabinet, two languages, device map and dark theme
+
+- The site root is now a public page about WMK-23: how water vapour closes the
+  millimetre windows, how the instrument works, where it measures, the patent.
+  The login page and the demo open from it.
+- The cabinet moved to `/devices`, `/devices/<id>`, `/stations`,
+  `/soundings-schedule` and `/users`. Old `/<id>?tab=…` links redirect.
+- Added a demo of the whole cabinet under `/demo`. Its data is generated in the
+  browser, commands change only the simulation, nothing is sent to the server.
+- Added a light and a dark theme with an animated switch. The first visit follows
+  the system setting, the choice is stored in the browser.
+- Devices have coordinates: the last GNSS position, or a point entered in the
+  device settings, which wins. The device list shows them on a map. Migration
+  `00024` adds the columns; positions appear with the next message with a fix.
+- Device cards cope with long names: serial number and MAC addresses are shown
+  apart from the title.
+- The MQTT login and password are no longer printed into every page. A signed-in
+  user gets them from `GET /api/mqtt/credentials`; `NUXT_PUBLIC_MQTT_USER` and
+  `NUXT_PUBLIC_MQTT_PASSWORD` are gone. Deploy backend and frontend together.
+- The side menu has a logout button.
+- The device page shows «Не в сети» after a minute without messages, as the list
+  does; before, a device stayed online until the page was reloaded.
+- The site speaks Russian and English. The public page has the addresses `/` and
+  `/en`, other pages follow the choice stored in the `lang` cookie; the first
+  visit follows the languages of the browser.
+- The public page shows a 3D model of the instrument made from its CAD assembly:
+  it comes apart on scroll and shows the beam going from the sky or the internal
+  load to the antennas.
+- The site works on two domains, `yoowee.ru` and `astro-lab.space`. The page talks
+  to the API and the broker of the domain it was opened on, so production no longer
+  needs `NUXT_PUBLIC_API_BASE` and `NUXT_PUBLIC_MQTT_URL`. `astro-lab.space` has its
+  own certificate and nginx config since 2026-12-30.
+
 ## 2026-12-24 — Calibration correction and two-column charts
 
 - Added an optional correction of the calibration drift. For every UTC day the
@@ -9,6 +42,10 @@
   30 days are used, never the day itself or later data. At least 5 days with
   references are needed; without them the values stay uncorrected and flagged.
   Corrected values that are physically impossible are flagged too.
+- The correction also takes out the influence of the receiver module temperature,
+  about 3 K per °C on the 2 mm channel. It is measured per channel from hourly
+  steps over the same 30 days; daily values alone let PWV jump by about 1 mm
+  when the module warmed up by a degree. The panel shows the measured value.
 - The «Автокоррекция» checkbox on the data tab switches Tk, τ, PWV and their CSV
   at once. The choice is saved per device in `atmosphere_config.correction`; no
   migration is needed. Stored measurements, calibrations, alpha and beta are never

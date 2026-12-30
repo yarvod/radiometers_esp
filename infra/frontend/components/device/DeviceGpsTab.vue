@@ -17,7 +17,8 @@
       :time-age-ms="numberState('gpsTimeAgeMs')"
       :form="form"
       :saving="saving"
-      :status="status"
+      :status="status?.() ?? ''"
+      :failed="statusFailed"
       @save="save"
       @probe="probe"
       @update:mode="updateMode"
@@ -31,6 +32,7 @@
 import GnssDataManager from './gps/GnssDataManager.vue'
 import type { DeviceGpsConfig } from '~/types/device'
 import { useDevicesStore } from '~/stores/devices'
+import { apiErrorText } from '~/utils/apiError'
 
 const props = defineProps<{ deviceId: string; state: Record<string, any> }>()
 defineEmits<{ 'gnss-changed': [] }>()
@@ -43,7 +45,23 @@ store.init(nuxtApp.$mqtt)
 const config = ref<DeviceGpsConfig | null>(null)
 const dirty = ref(false)
 const saving = ref(false)
-const status = ref('')
+const t = useText({
+  ru: {
+    loadFailed: 'Не удалось загрузить настройки GPS', noCodes: 'Укажите хотя бы один код RTCM',
+    saving: 'Сохраняем настройки GPS…', saved: 'Настройки GPS сохранены, команда отправлена', saveFailed: 'Не удалось применить настройки GPS',
+    probing: 'Запрашиваем MODE…', probed: 'Команда MODE отправлена', probeFailed: 'Не удалось запросить MODE',
+  },
+  en: {
+    loadFailed: 'Could not load the GPS settings', noCodes: 'Enter at least one RTCM code',
+    saving: 'Saving GPS settings…', saved: 'GPS settings saved, command sent', saveFailed: 'Could not apply the GPS settings',
+    probing: 'Requesting MODE…', probed: 'MODE command sent', probeFailed: 'Could not request MODE',
+  },
+})
+/** Messages are functions, so that they follow a language switch. */
+type Message = (() => string) | null
+const status = ref<Message>(null)
+const statusFailed = ref(false)
+const say = (text: Message, failed = false) => { status.value = text; statusFailed.value = failed }
 const form = reactive({ mode: 'base_time_60', rtcmText: '1004,1006,1033' })
 
 const numberState = (key: string) => {
@@ -73,45 +91,45 @@ const load = async () => {
   if (!props.deviceId) return
   try {
     config.value = await apiFetch<DeviceGpsConfig>(`/api/devices/${props.deviceId}/gps`)
-    status.value = ''
+    say(null)
     if (!dirty.value) seed()
   } catch (error: any) {
-    status.value = error?.message || 'Не удалось загрузить GPS config'
+    say(() => apiErrorText(error, t.value.loadFailed), true)
   }
 }
 
 const save = async () => {
   const rtcmTypes = parseTypes()
-  if (!rtcmTypes.length) { status.value = 'Укажи хотя бы один RTCM код'; return }
+  if (!rtcmTypes.length) { say(() => t.value.noCodes, true); return }
   saving.value = true
-  status.value = 'Сохраняю GPS config...'
+  say(() => t.value.saving)
   try {
     config.value = await apiFetch<DeviceGpsConfig>(`/api/devices/${props.deviceId}/gps`, {
       method: 'PATCH', body: { has_gps: true, rtcm_types: rtcmTypes, mode: form.mode },
     })
     await store.gpsApply(nuxtApp.$mqtt, props.deviceId, { mode: form.mode, rtcmTypes })
     dirty.value = false
-    status.value = 'GPS config сохранен, команда отправлена'
+    say(() => t.value.saved)
   } catch (error: any) {
-    status.value = error?.message || 'Не удалось применить GPS config'
+    say(() => apiErrorText(error, t.value.saveFailed), true)
   } finally { saving.value = false }
 }
 
 const probe = async () => {
   saving.value = true
-  status.value = 'Запрашиваю MODE...'
+  say(() => t.value.probing)
   try {
     await store.gpsProbe(nuxtApp.$mqtt, props.deviceId)
-    status.value = 'Команда MODE отправлена'
+    say(() => t.value.probed)
   } catch (error: any) {
-    status.value = error?.message || 'Не удалось запросить MODE'
+    say(() => apiErrorText(error, t.value.probeFailed), true)
   } finally { saving.value = false }
 }
 
 const updateMode = (value: string) => { form.mode = value; dirty.value = true }
 const updateRtcmText = (value: string) => { form.rtcmText = value; dirty.value = true }
 
-watch(() => props.deviceId, () => { config.value = null; status.value = ''; dirty.value = false; load() })
+watch(() => props.deviceId, () => { config.value = null; say(null); dirty.value = false; load() })
 watch(() => props.state, () => { if (!dirty.value) seed() }, { deep: true })
 onMounted(load)
 </script>

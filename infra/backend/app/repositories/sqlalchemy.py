@@ -16,6 +16,7 @@ from app.domain.entities import (
     ErrorEvent,
     GnssData,
     GnssDataMeasurementPoint,
+    GnssLocation,
     Measurement,
     MeasurementPoint,
     MeteoReading,
@@ -82,6 +83,13 @@ def to_device(model: DeviceModel) -> Device:
         atmosphere_config=dict(model.atmosphere_config or {}),
         adc_labels=dict(model.adc_labels or {}),
         has_meteo=bool(model.has_meteo),
+        manual_latitude=model.manual_lat,
+        manual_longitude=model.manual_lon,
+        gnss_location=(
+            GnssLocation(latitude=model.gps_lat, longitude=model.gps_lon, altitude_m=model.gps_alt)
+            if model.gps_lat is not None and model.gps_lon is not None
+            else None
+        ),
     )
 
 
@@ -402,7 +410,9 @@ class SqlDeviceRepository(DeviceRepository):
         await self._session.flush()
         return to_device(model)
 
-    async def touch(self, device_id: str, seen_at: datetime) -> Device:
+    async def touch(
+        self, device_id: str, seen_at: datetime, gnss_location: GnssLocation | None = None
+    ) -> Device:
         result = await self._session.execute(select(DeviceModel).where(DeviceModel.id == device_id))
         model = result.scalar_one_or_none()
         if model is None:
@@ -419,6 +429,23 @@ class SqlDeviceRepository(DeviceRepository):
             self._session.add(model)
         else:
             model.last_seen_at = seen_at
+        # Every message updates this row anyway, so the position needs no extra UPDATE.
+        if gnss_location is not None:
+            model.gps_lat = gnss_location.latitude
+            model.gps_lon = gnss_location.longitude
+            model.gps_alt = gnss_location.altitude_m
+        await self._session.flush()
+        return to_device(model)
+
+    async def set_manual_location(
+        self, device_id: str, latitude: float | None, longitude: float | None
+    ) -> Device | None:
+        result = await self._session.execute(select(DeviceModel).where(DeviceModel.id == device_id))
+        model = result.scalar_one_or_none()
+        if model is None:
+            return None
+        model.manual_lat = latitude
+        model.manual_lon = longitude
         await self._session.flush()
         return to_device(model)
 

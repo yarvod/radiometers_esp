@@ -23,7 +23,8 @@ const chartValue = (value: unknown) => {
 }
 
 export const historyChartToCsv = (definition: HistoryChartDefinition) => {
-  const header = ['datetime', ...definition.datasets.map((dataset) => String(dataset.label ?? 'series'))]
+  // `csvLabel` does not follow the language of the page: other programs find columns by name.
+  const header = ['datetime', ...definition.datasets.map((dataset) => String(dataset.csvLabel ?? dataset.label ?? 'series'))]
   const rows = definition.datetimes.map((datetime, index) => [
     datetime,
     ...definition.datasets.map((dataset) => chartValue(Array.isArray(dataset.data) ? dataset.data[index] : undefined)),

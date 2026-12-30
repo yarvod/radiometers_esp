@@ -248,6 +248,65 @@ def test_averaged_point_uses_only_measurements_inside_bucket_and_range():
     assert item.at(midnight - timedelta(milliseconds=500)).intercept == first
 
 
+DRIFT = 0.005  # ADC units per degree of the receiver module
+
+
+def drifting(days, step_minutes=15, **kw):
+    """The module warms and cools by 0.8 degrees every five hours and moves every signal."""
+    points = []
+    for point in measurements(days, step_minutes=step_minutes, **kw):
+        warmer = 0.8 * math.sin(2 * math.pi * (point.timestamp - START) / timedelta(hours=5))
+        point.temps[1:] = [36.0 + warmer] * 2
+        for name in ("adc2", "adc3", "adc2_cal", "adc3_cal"):
+            setattr(point, name, getattr(point, name) + DRIFT * warmer)
+        points.append(point)
+    return points
+
+
+def test_module_temperature_is_taken_out():
+    context = drifting(8)
+    item = series(context, gnss=[reference(8)])
+    day = item.day(START + 7 * DAY)
+    assert day.temp_drift == pytest.approx(DRIFT * TRUE_SLOPE, rel=0.1)
+    assert day.module_temp == pytest.approx(36.0, abs=0.1)
+    last = context[7 * 96 :]
+    truth = [SKY.brightness(pwv_at(point.timestamp)) for point in last]
+    refined = [item.at(point.timestamp) for point in last]
+    left = [abs(c.brightness(p.adc2, p.temps[1]) - t) for c, p, t in zip(refined, last, truth)]
+    ignored = [abs(c.brightness(p.adc2) - t) for c, p, t in zip(refined, last, truth)]
+    assert max(left) < 0.6 < 2.5 < max(ignored)
+    # The mean temperature of a bucket gives the mean of its measurements.
+    coefficients = item.at(last[0].timestamp, 3600)
+    bucket = last[:4]
+    assert coefficients.brightness(mean(p.adc2 for p in bucket), mean(p.temps[1] for p in bucket)) == pytest.approx(
+        mean(c.brightness(p.adc2, p.temps[1]) for c, p in zip(refined, bucket))
+    )
+
+
+def test_module_temperature_needs_enough_earlier_steps():
+    context = drifting(8)
+    for point in context[: 7 * 96]:
+        point.temps[1:] = [36.0, 36.0]
+    item = series(context, gnss=[reference(8)])
+    # Steps of the day itself must not be used.
+    assert item.day(START + 7 * DAY).temp_drift == 0.0
+
+
+def test_cold_start_and_sensor_glitches_do_not_change_the_drift():
+    context = drifting(8)
+    expected = series(context, gnss=[reference(8)]).day(START + 7 * DAY).temp_drift
+    for day in range(6):
+        for step in range(8):
+            context[day * 96 + step].temps[1:] = [5.0 + 4.0 * step] * 2
+        context[day * 96 + 50].temps[1:] = [85.0] * 2
+    item = series(context, gnss=[reference(8)])
+    refined = item.at(START + 7 * DAY)
+    assert refined.temp_drift == pytest.approx(expected, rel=0.1)
+    # Far from the usual temperature the influence is unknown and stops growing.
+    assert refined.brightness(0.9, 85.0) == refined.brightness(0.9, refined.module_temp + 5.0)
+    assert refined.brightness(0.9, None) == refined.brightness(0.9, refined.module_temp)
+
+
 def test_config_keeps_only_the_switch():
     assert normalize_correction_config({"enabled": 1, "site": "tashanta"}) == {"enabled": True}
     assert normalize_correction_config("x") == {"enabled": False}
@@ -414,6 +473,16 @@ async def test_response_describes_every_day_and_corrects_pwv():
     errors = [abs(p.corrected_pwv2 - pwv_at(p.timestamp)) for p in result.measurement_points]
     raw_errors = [abs(p.pwv2 - pwv_at(p.timestamp)) for p in result.measurement_points]
     assert mean(errors) < 0.25 * mean(raw_errors)
+
+
+async def test_response_takes_the_module_temperature_of_every_point():
+    result = await build(service(drifting(8), gnss=FakeGnss(8)), START + 7 * DAY, START + 8 * DAY - timedelta(minutes=1))
+    assert result.correction["days"]["adc2"][0]["temp_drift"] == pytest.approx(DRIFT * TRUE_SLOPE, rel=0.1)
+    for point in result.source_points:
+        refined = result.correction["days"]["adc2"][0]
+        plain = refined["slope"] * point.adc2 + refined["intercept"]
+        moved = refined["temp_drift"] * (point.temps[1] - refined["module_temp"])
+        assert point.corrected_brightness_temp2 == pytest.approx(plain - moved)
 
 
 def test_days_are_grouped_into_spans():

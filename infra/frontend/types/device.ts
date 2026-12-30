@@ -1,5 +1,15 @@
 export type DeviceTab = 'data' | 'control' | 'gps' | 'meteo' | 'calibration' | 'settings' | 'errors'
 
+export type DeviceLocation = {
+  latitude: number
+  longitude: number
+  altitude_m: number | null
+  /** `manual` was entered in the settings and wins over the last GNSS fix. */
+  source: 'manual' | 'gnss'
+}
+
+export type DeviceGnssLocation = Omit<DeviceLocation, 'source'>
+
 export type DeviceConfig = {
   id: string
   display_name: string | null
@@ -12,6 +22,8 @@ export type DeviceConfig = {
   atmosphere_config: AtmosphereConfig
   adc_labels: Record<string, string>
   has_meteo: boolean
+  location: DeviceLocation | null
+  gnss_location: DeviceGnssLocation | null
 }
 
 export type AtmosphereBandKey = 'adc2' | 'adc3'

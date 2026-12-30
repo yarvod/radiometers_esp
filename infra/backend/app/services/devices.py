@@ -4,7 +4,7 @@ import math
 from datetime import datetime
 from typing import Sequence
 
-from app.domain.entities import Device, DeviceGpsConfig
+from app.domain.entities import Device, DeviceGpsConfig, GnssLocation
 from app.repositories.interfaces import DeviceRepository
 from app.services.correction import normalize_correction_config
 
@@ -176,8 +176,17 @@ class DeviceService:
             adc_labels=adc_labels,
         )
 
-    async def touch_device(self, device_id: str, seen_at: datetime) -> Device:
-        return await self._devices.touch(device_id=device_id, seen_at=seen_at)
+    async def touch_device(
+        self, device_id: str, seen_at: datetime, gnss_location: GnssLocation | None = None
+    ) -> Device:
+        return await self._devices.touch(device_id=device_id, seen_at=seen_at, gnss_location=gnss_location)
+
+    async def set_manual_location(
+        self, device_id: str, latitude: float | None, longitude: float | None
+    ) -> Device | None:
+        return await self._devices.set_manual_location(
+            device_id=device_id, latitude=latitude, longitude=longitude
+        )
 
     async def get_device(self, device_id: str) -> Device | None:
         return await self._devices.get(device_id=device_id)

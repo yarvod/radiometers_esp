@@ -13,6 +13,7 @@ from app.api.routes import (
     gnss_data_router,
     measurements_router,
     meteo_readings_router,
+    mqtt_router,
     soundings_router,
     station_soundings_router,
     stations_router,
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(gnss_data_router, prefix="/api")
     app.include_router(measurements_router, prefix="/api")
     app.include_router(meteo_readings_router, prefix="/api")
+    app.include_router(mqtt_router, prefix="/api")
     app.include_router(stations_router, prefix="/api")
     app.include_router(soundings_router, prefix="/api")
     app.include_router(station_soundings_router, prefix="/api")

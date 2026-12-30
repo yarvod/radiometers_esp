@@ -40,6 +40,11 @@ class DeviceModel(Base):
     atmosphere_config: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     adc_labels: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict)
     has_meteo: Mapped[bool] = mapped_column(Boolean, default=False)
+    manual_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    manual_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gps_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gps_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gps_alt: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     measurements: Mapped[list[MeasurementModel]] = relationship("MeasurementModel", back_populates="device")
     gnss_data_sets: Mapped[list[GnssDataModel]] = relationship(

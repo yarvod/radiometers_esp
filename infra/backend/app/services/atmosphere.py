@@ -14,7 +14,7 @@ from app.repositories.interfaces import (
     SoundingRepository,
     StationRepository,
 )
-from app.services.brightness import apply_brightness_temperatures
+from app.services.brightness import apply_brightness_temperatures, bound_temperature
 from app.services.correction import (
     CONTEXT_BUCKET_SECONDS,
     COSMIC_BACKGROUND_K,
@@ -431,7 +431,8 @@ class AtmosphereService:
                 if refined is None:
                     getattr(point, f"correction_flags{channel}").append("no_reference")
                 else:
-                    corrected = refined.brightness(getattr(point, adc_key))
+                    module_temp = bound_temperature(point, f"radiometer_{adc_key}", temp_addresses, temp_bindings)
+                    corrected = refined.brightness(getattr(point, adc_key), module_temp)
                     setattr(point, f"corrected_brightness_temp{channel}", corrected)
             days[adc_key] = [asdict(day) for day in series.days(shown_from, shown_to)]
         return days

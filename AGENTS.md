@@ -39,7 +39,11 @@ The repository contains two deployable systems:
 | `infra/backend/app/arq_worker.py` | ARQ jobs and scheduled work |
 | `infra/backend/alembic/` | Database migrations |
 | `infra/backend/tests/` | Backend pytest suite |
-| `infra/frontend/pages/` | Nuxt routes; `[deviceId].vue` is the device-page shell |
+| `infra/frontend/pages/` | Nuxt routes: `index.vue` is the public page, `devices/[deviceId].vue` is the device-page shell |
+| `infra/frontend/components/site/` | Sections of the public page; the moving first screen is `utils/heroScene.ts`, the 3D instrument is `utils/instrumentScene.ts` |
+| `infra/frontend/components/map/` | Map of the user's devices, location picker and their shared map frame |
+| `infra/frontend/demo/` | Generated data and simulated MQTT for the demo cabinet under `/demo` |
+| `infra/frontend/assets/theme.css` | Colour tokens of the light and dark theme |
 | `infra/frontend/components/device/` | Device feature tabs and their owned components |
 | `infra/frontend/stores/devices.ts` | Pinia device state and MQTT actions |
 | `infra/frontend/plugins/mqtt.client.ts` | Browser MQTT connection |
@@ -103,6 +107,24 @@ Do not document generated files as architecture and do not commit them.
   commands go through `stores/devices.ts`.
 - Browser-only integrations belong in `.client.ts` plugins or guarded client
   code.
+- `utils/area.ts` splits the app into the public site, the cabinet and the demo.
+  Cabinet pages are also served under `/demo` (`pages:extend` in
+  `nuxt.config.ts`), so build cabinet links with `useCabinet().cabinetPath()`.
+  Moving between areas reloads the page: demo and real data never meet.
+- A new API call or MQTT command used by the cabinet needs a counterpart in
+  `demo/`, otherwise the demo page fails.
+- Components take colours from the tokens in `assets/theme.css`, charts from
+  `utils/chartTheme.ts`. Check both themes.
+- Every text exists in Russian and English: `useText({ ru, en })` in a component,
+  `pickText({ ru, en })` elsewhere, see `composables/useLocale.ts`. Labels in
+  arrays, charts and stored statuses must follow a switch without a reload.
+  Numbers and dates go through `num()` and `currentFormat()`.
+- The site is served from several domains. Build API addresses with
+  `useApi().apiUrl()`; the public address of a domain never appears in code.
+- `utils/instrumentScene.ts` draws the 3D instrument from `public/site/wmk23.glb`.
+  It is loaded only when the section is near; keep `three` out of other bundles.
+- `runtimeConfig.public` is printed into every public page. Never put
+  credentials there; the MQTT ones come from `GET /api/mqtt/credentials`.
 - Shared date/time, CSV, and chart contracts belong in `utils/` and `types/`,
   not duplicated across components.
 - Keep `package.json` and `package-lock.json` synchronized. Validation uses

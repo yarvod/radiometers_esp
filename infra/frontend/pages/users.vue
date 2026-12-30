@@ -1,130 +1,180 @@
 <template>
   <div class="page users-page">
     <div class="header">
-      <button class="btn ghost back" @click="navigateTo('/')">← Назад</button>
       <div>
-        <h2>Пользователи</h2>
-        <p class="muted">Управляйте доступом к системе.</p>
+        <h1>{{ t.title }}</h1>
+        <p class="muted">{{ t.lead }}</p>
       </div>
-      <button class="btn primary" @click="openCreate">Добавить пользователя</button>
+      <button class="btn primary" type="button" @click="openCreate"><UiIcon name="plus" />{{ t.add }}</button>
     </div>
 
-    <div class="card table-card">
-      <div class="card-head">
-        <h3>Список пользователей</h3>
-        <span class="badge success">{{ users.length }}</span>
-      </div>
-      <p class="muted" v-if="statusMessage">{{ statusMessage }}</p>
-      <div v-if="users.length === 0" class="muted empty">Нет пользователей</div>
+    <div class="card">
+      <UiState v-if="loadError" kind="error" retry @retry="loadUsers">{{ loadError() }}</UiState>
+      <UiState v-else-if="loading && users.length === 0" kind="loading">{{ t.loading }}</UiState>
+      <UiState v-else-if="users.length === 0" kind="empty">{{ t.empty }}</UiState>
       <div v-else class="table-wrap">
-        <table class="table">
+        <table class="table stack interactive">
           <thead>
             <tr>
-              <th>Логин</th>
-              <th>Создан</th>
-              <th>Статус</th>
+              <th>{{ t.username }}</th>
+              <th>{{ t.created }}</th>
+              <th>{{ t.status }}</th>
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="user in users"
               :key="user.id"
-              class="table-row"
               tabindex="0"
               @click="openEdit(user)"
               @keydown.enter="openEdit(user)"
             >
               <td>
-                <strong>{{ user.username }}</strong>
-                <div class="muted small">ID: {{ user.id }}</div>
+                <div>
+                  <strong>{{ user.username }}</strong>
+                  <div class="muted small">ID: {{ user.id }}</div>
+                </div>
               </td>
-              <td>{{ formatDate(user.created_at) }}</td>
-              <td><span class="chip subtle">Активен</span></td>
+              <td :data-label="t.created">{{ formatDate(user.created_at) }}</td>
+              <td :data-label="t.status"><span class="chip online">{{ t.active }}</span></td>
             </tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <div v-if="createModalOpen" class="modal-backdrop" @click.self="closeCreate">
-      <div class="modal card">
-        <div class="card-head">
-          <h3>Новый пользователь</h3>
-          <span class="badge">Создание</span>
+    <UiModal v-if="createModalOpen" :title="t.newUser" @close="closeCreate">
+      <form class="modal-form" novalidate @submit.prevent="createUser">
+        <div class="form-group">
+          <label for="create-username">{{ t.username }}</label>
+          <input id="create-username" v-model="createForm.username" type="text" autocomplete="off" autocapitalize="none" />
         </div>
         <div class="form-group">
-          <label>Логин</label>
-          <input type="text" v-model="createForm.username" />
+          <label for="create-password">{{ t.password }}</label>
+          <input id="create-password" v-model="createForm.password" type="password" autocomplete="new-password" />
         </div>
-        <div class="form-group">
-          <label>Пароль</label>
-          <input type="password" v-model="createForm.password" />
-        </div>
+        <p v-if="createStatus" class="note error" role="alert">{{ createStatus() }}</p>
         <div class="actions">
-          <button class="btn primary" @click="createUser">Создать</button>
-          <button class="btn ghost" @click="closeCreate">Отмена</button>
+          <button class="btn primary" type="submit" :disabled="saving">{{ t.create }}</button>
+          <button class="btn ghost" type="button" @click="closeCreate">{{ t.cancel }}</button>
         </div>
-        <p class="muted" v-if="createStatus">{{ createStatus }}</p>
-      </div>
-    </div>
+      </form>
+    </UiModal>
 
-    <div v-if="editModalOpen" class="modal-backdrop" @click.self="closeEdit">
-      <div class="modal card">
-        <div class="card-head">
-          <h3>Редактирование</h3>
-          <span class="badge accent">{{ editForm.username }}</span>
+    <UiModal v-if="editModalOpen" :title="editTitle" @close="closeEdit">
+      <form class="modal-form" novalidate @submit.prevent="saveEdit">
+        <div class="form-group">
+          <label for="edit-username">{{ t.username }}</label>
+          <input id="edit-username" v-model="editForm.username" type="text" autocomplete="off" autocapitalize="none" />
         </div>
         <div class="form-group">
-          <label>Логин</label>
-          <input type="text" v-model="editForm.username" />
+          <label for="edit-password">{{ t.newPassword }}</label>
+          <input id="edit-password" v-model="editForm.password" type="password" autocomplete="new-password" :placeholder="t.keepPassword" />
         </div>
-        <div class="form-group">
-          <label>Новый пароль</label>
-          <input type="password" v-model="editForm.password" placeholder="Оставьте пустым, если не менять" />
-        </div>
+        <p v-if="editStatus" class="note error" role="alert">{{ editStatus() }}</p>
         <div class="actions">
-          <button class="btn primary" @click="saveEdit">Сохранить</button>
-          <button class="btn warning ghost" @click="confirmDelete">Удалить</button>
-          <button class="btn ghost" @click="closeEdit">Отмена</button>
+          <button class="btn primary" type="submit" :disabled="saving">{{ t.save }}</button>
+          <button class="btn ghost" type="button" @click="closeEdit">{{ t.cancel }}</button>
+          <button class="btn danger ghost delete" type="button" :disabled="saving" @click="confirmDelete">{{ t.remove }}</button>
         </div>
-        <p class="muted" v-if="editStatus">{{ editStatus }}</p>
-      </div>
-    </div>
+      </form>
+    </UiModal>
   </div>
 </template>
 
 <script setup lang="ts">
+import { apiErrorText } from '~/utils/apiError'
+
 definePageMeta({ layout: 'admin' })
-useHead({ title: 'Пользователи' })
+const t = useText({
+  ru: {
+    title: 'Пользователи',
+    lead: 'У всех одинаковый доступ: приборы, измерения и команды.',
+    add: 'Добавить',
+    loading: 'Загружаем пользователей…',
+    empty: 'Пользователей пока нет',
+    username: 'Логин',
+    created: 'Создан',
+    status: 'Статус',
+    active: 'Активен',
+    newUser: 'Новый пользователь',
+    password: 'Пароль',
+    newPassword: 'Новый пароль',
+    keepPassword: 'Пусто — не менять',
+    create: 'Создать',
+    save: 'Сохранить',
+    cancel: 'Отмена',
+    remove: 'Удалить',
+    confirmRemove: (name: string) => `Удалить пользователя ${name}?`,
+    incomplete: 'Введите логин и пароль',
+    loadFailed: 'Не удалось загрузить пользователей',
+    createFailed: 'Не удалось создать пользователя',
+    saveFailed: 'Не удалось обновить пользователя',
+    removeFailed: 'Не удалось удалить пользователя',
+  },
+  en: {
+    title: 'Users',
+    lead: 'Everyone has the same access: instruments, measurements and commands.',
+    add: 'Add user',
+    loading: 'Loading users…',
+    empty: 'No users yet',
+    username: 'Username',
+    created: 'Created',
+    status: 'Status',
+    active: 'Active',
+    newUser: 'New user',
+    password: 'Password',
+    newPassword: 'New password',
+    keepPassword: 'Leave blank to keep the current one',
+    create: 'Create',
+    save: 'Save',
+    cancel: 'Cancel',
+    remove: 'Delete',
+    confirmRemove: (name: string) => `Delete user ${name}?`,
+    incomplete: 'Enter a username and a password',
+    loadFailed: 'Could not load users',
+    createFailed: 'Could not create the user',
+    saveFailed: 'Could not update the user',
+    removeFailed: 'Could not delete the user',
+  },
+})
+useHead(() => ({ title: t.value.title }))
 
 const { apiFetch } = useApi()
 
 const users = ref<any[]>([])
 const createForm = reactive({ username: '', password: '' })
-const createStatus = ref('')
-const statusMessage = ref('')
+/** Messages are functions, so that they follow a language switch. */
+type Message = (() => string) | null
+const createStatus = ref<Message>(null)
+const loading = ref(true)
+const loadError = ref<Message>(null)
+const saving = ref(false)
 const createModalOpen = ref(false)
 const editModalOpen = ref(false)
-const editStatus = ref('')
+const editStatus = ref<Message>(null)
 const editForm = reactive({ id: '', username: '', password: '' })
+const editTitle = ref('')
 
 async function loadUsers() {
+  loading.value = true
   try {
-    const list = await apiFetch<any[]>('/api/users')
-    users.value = list
-    statusMessage.value = ''
+    users.value = await apiFetch<any[]>('/api/users')
+    loadError.value = null
   } catch (e: any) {
-    statusMessage.value = e?.message || 'Не удалось загрузить пользователей'
+    loadError.value = () => apiErrorText(e, t.value.loadFailed)
+  } finally {
+    loading.value = false
   }
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString()
+  return new Date(value).toLocaleString(currentFormat())
 }
 
 function openCreate() {
   createModalOpen.value = true
-  createStatus.value = ''
+  createStatus.value = null
   createForm.username = ''
   createForm.password = ''
 }
@@ -135,9 +185,10 @@ function closeCreate() {
 
 function openEdit(user: any) {
   editModalOpen.value = true
-  editStatus.value = ''
+  editStatus.value = null
   editForm.id = user.id
   editForm.username = user.username
+  editTitle.value = user.username
   editForm.password = ''
 }
 
@@ -147,10 +198,11 @@ function closeEdit() {
 
 async function createUser() {
   if (!createForm.username || !createForm.password) {
-    createStatus.value = 'Введите логин и пароль'
+    createStatus.value = () => t.value.incomplete
     return
   }
-  createStatus.value = ''
+  createStatus.value = null
+  saving.value = true
   try {
     await apiFetch('/api/users', {
       method: 'POST',
@@ -159,11 +211,14 @@ async function createUser() {
     closeCreate()
     await loadUsers()
   } catch (e: any) {
-    createStatus.value = e?.data?.detail || e?.message || 'Не удалось создать пользователя'
+    createStatus.value = () => apiErrorText(e, t.value.createFailed)
+  } finally {
+    saving.value = false
   }
 }
 
 async function saveEdit() {
+  saving.value = true
   try {
     await apiFetch(`/api/users/${editForm.id}`, {
       method: 'PATCH',
@@ -175,18 +230,23 @@ async function saveEdit() {
     closeEdit()
     await loadUsers()
   } catch (e: any) {
-    editStatus.value = e?.data?.detail || e?.message || 'Не удалось обновить пользователя'
+    editStatus.value = () => apiErrorText(e, t.value.saveFailed)
+  } finally {
+    saving.value = false
   }
 }
 
 async function confirmDelete() {
-  if (!confirm(`Удалить пользователя ${editForm.username}?`)) return
+  if (!confirm(t.value.confirmRemove(editForm.username))) return
+  saving.value = true
   try {
     await apiFetch(`/api/users/${editForm.id}`, { method: 'DELETE' })
     closeEdit()
     await loadUsers()
   } catch (e: any) {
-    editStatus.value = e?.data?.detail || e?.message || 'Не удалось удалить пользователя'
+    editStatus.value = () => apiErrorText(e, t.value.removeFailed)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -194,43 +254,7 @@ onMounted(loadUsers)
 </script>
 
 <style scoped>
-.card-head {
-  flex-wrap: wrap;
-}
-.card-head h3 {
-  flex: 1 1 0;
-}
-.header h1,
-.header h2,
-.header p,
-.card-head h3 {
-  margin: 0;
-}
-.header p {
-  margin-top: 4px;
-}
-/* Keep the title next to the back button instead of floating mid-row. */
-.header > div {
-  flex: 1 1 200px;
-}
-.header .back {
-  align-self: center;
-}
-.table td strong {
-  overflow-wrap: anywhere;
-}
-.table td:nth-child(2) {
-  white-space: nowrap;
-}
-.modal {
-  max-height: 100%;
-  overflow-y: auto;
-}
-.modal > * {
-  flex-shrink: 0;
-}
-.modal .badge {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+.users-page { max-width: 960px; }
+.modal-form { display: flex; flex-direction: column; gap: 16px; }
+.delete { margin-left: auto; }
 </style>

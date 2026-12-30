@@ -1,3 +1,5 @@
+import { currentFormat } from '~/composables/useLocale'
+
 export const parseDateAny = (value: string | number | Date | null | undefined) => {
   if (value instanceof Date) return value
   if (value === null || value === undefined || value === '') return null
@@ -18,12 +20,12 @@ export const localInputToIso = (value: string) => {
 
 export const formatLocalDateTime = (value: string | number | Date | null | undefined) => {
   const date = parseDateAny(value)
-  return date ? date.toLocaleString() : '—'
+  return date ? date.toLocaleString(currentFormat()) : '—'
 }
 
 export const formatChartTimestamp = (value: string | number | Date) => {
   const date = parseDateAny(value)
-  return date ? date.toLocaleString() : String(value)
+  return date ? date.toLocaleString(currentFormat()) : String(value)
 }
 
 export const browserTimezoneLabel = () => {

@@ -1,24 +1,43 @@
 <template>
   <div v-if="deviceId" class="page device-page">
     <div class="header">
-      <button class="btn ghost back" @click="navigateTo('/')">← Назад</button>
-      <div>
-        <div class="title">Устройство {{ deviceTitle }}</div>
-        <div class="status-row">
-          <span class="chip" :class="{ online: device?.online }">{{ device?.online ? 'Online' : 'Offline' }}</span>
-          <span v-if="device?.lastSeen" class="chip subtle">
-            Обновлено: {{ new Date(device.lastSeen).toLocaleTimeString() }}
-          </span>
-          <button class="btn primary sm" @click="refreshState">Обновить состояние</button>
+      <div class="title">
+        <NuxtLink :to="cabinetPath('/devices')" class="btn ghost icon" :aria-label="t.back" :title="t.back"><UiIcon name="back" /></NuxtLink>
+        <div>
+          <h1>{{ deviceName.title }}</h1>
+          <p v-if="deviceName.serial || deviceName.macs.length" class="muted ids">
+            <span v-if="deviceName.serial">S/N {{ deviceName.serial }}</span>
+            <span v-for="mac in deviceName.macs" :key="mac">{{ mac }}</span>
+          </p>
         </div>
+      </div>
+      <div class="live">
+        <DeviceStatus :online="isOnline(device?.lastSeen)" />
+        <span v-if="lastSeen" class="muted">{{ t.updated(lastSeen) }}</span>
+        <button class="btn sm" type="button" :aria-label="t.refresh" @click="refreshState"><UiIcon name="refresh" /><span>{{ t.refresh }}</span></button>
       </div>
     </div>
 
-    <div class="tabs">
-      <button v-for="tab in visibleTabs" :key="tab.id" class="tab-btn" :class="{ active: activeTab === tab.id }" @click="setActiveTab(tab.id)">
+    <div ref="tabBar" class="tabs" role="tablist" :aria-label="t.sections" @keydown="onTabKey">
+      <button
+        v-for="tab in visibleTabs"
+        :key="tab.id"
+        type="button"
+        role="tab"
+        class="tab-btn"
+        :class="{ active: activeTab === tab.id }"
+        :aria-selected="activeTab === tab.id"
+        :tabindex="activeTab === tab.id ? 0 : -1"
+        @click="setActiveTab(tab.id)"
+      >
         {{ tab.label }}
       </button>
     </div>
+
+    <template v-if="!deviceConfig && ['data', 'settings'].includes(activeTab)">
+      <UiState v-if="configError" kind="error" retry @retry="loadDeviceConfig">{{ configError() }}</UiState>
+      <UiState v-else kind="loading">{{ t.loading }}</UiState>
+    </template>
 
     <KeepAlive :max="1">
       <DeviceDataTab
@@ -93,42 +112,63 @@
 </template>
 
 <script setup lang="ts">
+import DeviceStatus from '~/components/map/DeviceStatus.vue'
 import { useDevicesStore } from '~/stores/devices'
+import { apiErrorText } from '~/utils/apiError'
+import { parseDeviceName } from '~/utils/deviceName'
 import type { DeviceConfig, DeviceTab } from '~/types/device'
 
 definePageMeta({ layout: 'admin' })
 
 const { apiFetch } = useApi()
+const { cabinetPath } = useCabinet()
 const route = useRoute()
 const store = useDevicesStore()
+const t = useText({
+  ru: {
+    back: 'К списку приборов',
+    updated: (time: string) => `Данные от ${time}`,
+    refresh: 'Обновить',
+    sections: 'Разделы прибора',
+    loading: 'Загружаем настройки прибора…',
+    loadFailed: 'Не удалось загрузить настройки прибора',
+    tabs: { data: 'Данные', control: 'Управление', gps: 'GPS', meteo: 'Метео', calibration: 'Калибровка', settings: 'Настройки', errors: 'Ошибки' },
+  },
+  en: {
+    back: 'All instruments',
+    updated: (time: string) => `Updated ${time}`,
+    refresh: 'Refresh',
+    sections: 'Instrument sections',
+    loading: 'Loading instrument settings…',
+    loadFailed: 'Could not load the instrument settings',
+    tabs: { data: 'Data', control: 'Control', gps: 'GPS', meteo: 'Weather', calibration: 'Calibration', settings: 'Settings', errors: 'Errors' },
+  },
+})
 const nuxtApp = useNuxtApp()
 store.init(nuxtApp.$mqtt)
 
 const deviceId = computed(() => String(route.params.deviceId || ''))
 const device = computed(() => (deviceId.value ? store.devices.get(deviceId.value) : undefined))
+const { isOnline } = useDeviceClock()
+const lastSeen = computed(() => (device.value?.lastSeen ? new Date(device.value.lastSeen).toLocaleTimeString(currentFormat()) : ''))
 const deviceConfig = ref<DeviceConfig | null>(null)
+const configError = ref<(() => string) | null>(null)
 const gnssRevision = ref(0)
 
-const validTabs = new Set<DeviceTab>(['data', 'control', 'gps', 'meteo', 'calibration', 'settings', 'errors'])
+const TABS: DeviceTab[] = ['data', 'control', 'gps', 'meteo', 'calibration', 'settings', 'errors']
 const tabFromQuery = (): DeviceTab => {
   const raw = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
   if (raw === 'gnss') return 'gps'
-  return raw && validTabs.has(raw as DeviceTab) ? raw as DeviceTab : 'control'
+  return raw && TABS.includes(raw as DeviceTab) ? raw as DeviceTab : 'control'
 }
 const activeTab = ref<DeviceTab>(tabFromQuery())
 
-const deviceTitle = computed(() => deviceConfig.value?.display_name || deviceId.value || '—')
+const deviceName = computed(() => parseDeviceName(deviceConfig.value?.display_name, deviceId.value || '—'))
 const adcLabelMap = computed(() => deviceConfig.value?.adc_labels || {})
 const hasMeteo = computed(() => !!deviceConfig.value?.has_meteo || device.value?.state?.meteoOnline === true)
-const visibleTabs = computed<Array<{ id: DeviceTab; label: string }>>(() => [
-  { id: 'data', label: 'Данные' },
-  { id: 'control', label: 'Мониторинг и управление' },
-  { id: 'gps', label: 'GPS' },
-  ...(hasMeteo.value ? [{ id: 'meteo' as DeviceTab, label: 'Метео' }] : []),
-  { id: 'calibration', label: 'Калибровка' },
-  { id: 'settings', label: 'Настройки' },
-  { id: 'errors', label: 'Ошибки' },
-])
+const visibleTabs = computed(() => TABS
+  .filter((id) => id !== 'meteo' || hasMeteo.value)
+  .map((id) => ({ id, label: t.value.tabs[id] })))
 
 const buildTempLabelMap = (config: DeviceConfig | null) => {
   const result = new Map<string, string>(Object.entries(config?.temp_label_map || {}))
@@ -160,12 +200,33 @@ const tempEntries = computed(() => {
     })
 })
 
-useHead(() => ({ title: deviceTitle.value ? `Устройство ${deviceTitle.value}` : 'Устройство' }))
+useHead(() => ({ title: deviceName.value.title }))
 
 const setActiveTab = (tab: DeviceTab) => {
   activeTab.value = tab
   navigateTo({ path: route.path, query: { ...route.query, tab } }, { replace: true })
 }
+
+const tabBar = ref<HTMLElement | null>(null)
+const onTabKey = async (event: KeyboardEvent) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+  if (!step) return
+  event.preventDefault()
+  const ids = visibleTabs.value.map((tab) => tab.id)
+  setActiveTab(ids[(ids.indexOf(activeTab.value) + step + ids.length) % ids.length])
+  await nextTick()
+  tabBar.value?.querySelector<HTMLElement>('.active')?.focus({ preventScroll: true })
+}
+// The bar scrolls sideways on a phone. scrollIntoView would also move the page.
+const revealActiveTab = () => {
+  const bar = tabBar.value
+  const tab = bar?.querySelector<HTMLElement>('.active')
+  if (!bar || !tab) return
+  const shift = tab.getBoundingClientRect().left - bar.getBoundingClientRect().left
+  bar.scrollTo({ left: bar.scrollLeft + shift - (bar.clientWidth - tab.offsetWidth) / 2 })
+}
+watch([activeTab, visibleTabs], revealActiveTab, { flush: 'post' })
+onMounted(revealActiveTab)
 
 const refreshState = async () => {
   if (!deviceId.value) return
@@ -179,11 +240,15 @@ const refreshState = async () => {
 const loadDeviceConfig = async () => {
   const requestedId = deviceId.value
   if (!requestedId) return
+  configError.value = null
   try {
     const config = await apiFetch<DeviceConfig>(`/api/devices/${requestedId}`)
     if (deviceId.value === requestedId) deviceConfig.value = config
   } catch (error) {
-    if (deviceId.value === requestedId) deviceConfig.value = null
+    if (deviceId.value === requestedId) {
+      deviceConfig.value = null
+      configError.value = () => apiErrorText(error, t.value.loadFailed)
+    }
     console.error(error)
   }
 }
@@ -215,3 +280,15 @@ watch(
   { immediate: true },
 )
 </script>
+
+<style scoped>
+.device-page > .header { align-items: center; }
+.title { display: flex; flex: 1 1 320px; align-items: flex-start; gap: 6px; min-width: 0; }
+.title .btn { margin: -3px 0 0 -10px; }
+.ids { display: flex; flex-wrap: wrap; gap: 0 14px; font-variant-numeric: tabular-nums; }
+.live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .live .btn { width: 36px; padding: 0; }
+  .live .btn span { display: none; }
+}
+</style>

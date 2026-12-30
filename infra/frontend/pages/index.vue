@@ -1,92 +1,43 @@
 <template>
-  <div class="page devices-page">
-    <div class="header">
-      <div>
-        <h1>Устройства</h1>
-        <p class="muted">Кликайте на устройство, чтобы открыть управление.</p>
-      </div>
-    </div>
-    <p class="muted" v-if="createStatus">{{ createStatus }}</p>
-    <div class="device-list">
-      <div
-        v-for="dev in deviceArray"
-        :key="dev.id"
-        class="device-card card"
-        @click="go(dev.id)"
-      >
-        <div class="device-head">
-          <div class="title">{{ dev.display_name || dev.id }}</div>
-          <span class="chip" :class="{ online: dev.online }">
-            {{ dev.online ? 'Online' : 'Offline' }}
-          </span>
-        </div>
-        <div class="meta" v-if="dev.lastSeen">
-          Обновлено: {{ new Date(dev.lastSeen).toLocaleTimeString() }}
-        </div>
-        <div class="meta muted" v-else-if="dev.dbSeen">
-          В базе: {{ new Date(dev.dbSeen).toLocaleString() }}
-        </div>
-      </div>
-    </div>
+  <div>
+    <SiteHero />
+    <SiteWindows />
+    <SiteInstrument />
+    <SiteRetrieval />
+    <SiteSites />
+    <SiteCabinet />
+    <SiteCredits />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useDevicesStore } from '~/stores/devices'
+// One key for `/` and `/en`: switching the language keeps the page and its scroll position.
+definePageMeta({ layout: 'site', key: 'landing', scrollToTop: false })
 
-definePageMeta({ layout: 'admin' })
-useHead({ title: 'Устройства' })
-
-const { apiFetch } = useApi()
-const nuxtApp = useNuxtApp()
-const devicesStore = useDevicesStore()
-devicesStore.init(nuxtApp.$mqtt)
-
-const dbDevices = ref<any[]>([])
-const createStatus = ref('')
-
-const deviceArray = computed(() => {
-  const fromMqtt = new Map(Array.from(devicesStore.devices.values()).map((dev) => [dev.id, dev]))
-  return dbDevices.value.map((db) => {
-    const live = fromMqtt.get(db.id)
-    return {
-      id: db.id,
-      display_name: db.display_name,
-      online: live?.online ?? false,
-      lastSeen: live?.lastSeen,
-      dbSeen: db.last_seen_at,
-    }
-  })
+const t = useText({
+  ru: {
+    title: 'Радиометр WMK-23',
+    description: 'WMK-23 — автономный радиометр Института астрономии РАН: измеряет водяной пар и прозрачность атмосферы на волнах 2 и 3 мм.',
+    share: 'WMK-23: сколько воды между нами и космосом',
+  },
+  en: {
+    title: 'WMK-23 radiometer',
+    description: 'WMK-23 is an autonomous radiometer from the Institute of Astronomy of the Russian Academy of Sciences. It measures water vapour and the transparency of the atmosphere at 2 and 3 mm.',
+    share: 'WMK-23: how much water lies between us and space',
+  },
 })
-
-async function loadDevices() {
-  try {
-    dbDevices.value = await apiFetch<any[]>('/api/devices')
-  } catch (e: any) {
-    createStatus.value = e?.message || 'Не удалось загрузить список устройств'
-  }
-}
-
-function go(id: string) {
-  navigateTo(`/${id}`)
-}
-
-onMounted(loadDevices)
+const { origin } = useRequestURL()
+useHead({
+  title: () => t.value.title,
+  meta: [
+    { name: 'description', content: () => t.value.description },
+    { property: 'og:title', content: () => t.value.share },
+    { property: 'og:image', content: `${origin}/site/hero-day.webp` },
+  ],
+  link: [
+    { rel: 'alternate', hreflang: 'ru', href: `${origin}/` },
+    { rel: 'alternate', hreflang: 'en', href: `${origin}/en` },
+    { rel: 'alternate', hreflang: 'x-default', href: `${origin}/` },
+  ],
+})
 </script>
-
-<style scoped>
-.header h1,
-.header p {
-  margin: 0;
-}
-.header p {
-  margin-top: 4px;
-}
-.device-head .title {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.device-head .chip {
-  flex-shrink: 0;
-}
-</style>

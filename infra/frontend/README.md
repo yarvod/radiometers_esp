@@ -5,8 +5,12 @@
 - `package.json` — зависимости (`nuxt`, `mqtt`, `pinia`).
 - `plugins/mqtt.client.ts` — подключение MQTT по WebSocket.
 - `stores/devices.ts` — состояние устройств, подключение/подписки.
-- `pages/index.vue` — список устройств.
-- `pages/[deviceId].vue` — карточка устройства с кнопками/данными.
+- `pages/index.vue` — публичная главная страница.
+- `pages/devices/index.vue` — список устройств и карта.
+- `pages/devices/[deviceId].vue` — страница устройства.
+- `composables/useLocale.ts` — два языка: русский на `/`, английский на `/en`, в кабинете по выбору.
+- `utils/instrumentScene.ts` — трёхмерная модель прибора на главной (`public/site/wmk23.glb`).
+- `demo/` — данные и команды демо-кабинета (`/demo`), бэкенд для него не нужен.
 
 Запуск:
 ```bash
@@ -18,7 +22,7 @@ npm run dev
 ```
 
 Брокер MQTT:
-- По умолчанию `ws://localhost:9001` (Mosquitto из docker-compose).
+- Локально `ws://localhost:9001` (Mosquitto из docker-compose), на сервере `/mqtt` того же домена.
 - Топики: `<deviceId>/cmd` для команд, `<deviceId>/resp` для ответов (reqId эхо).
 - ESP уже реализует эти топики.
 

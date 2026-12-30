@@ -14,7 +14,7 @@ from dishka import make_async_container
 
 from app.container import AppProvider
 from app.core.config import Settings
-from app.domain.entities import ErrorEvent, Measurement, MeteoReading
+from app.domain.entities import ErrorEvent, GnssLocation, Measurement, MeteoReading
 from app.services.devices import DeviceService
 from app.services.errors import ErrorService
 from app.services.measurements import MeasurementService
@@ -117,6 +117,18 @@ def optional_int(value) -> int | None:
     return int(parsed) if parsed is not None else None
 
 
+def parse_gnss_location(data: dict) -> GnssLocation | None:
+    if data.get("gpsPositionValid") is False:
+        return None
+    latitude = optional_float(data.get("gpsLat"))
+    longitude = optional_float(data.get("gpsLon"))
+    if latitude is None or longitude is None or (latitude == 0 and longitude == 0):
+        return None
+    if abs(latitude) > 90 or abs(longitude) > 180:
+        return None
+    return GnssLocation(latitude, longitude, altitude_m=optional_float(data.get("gpsAlt")))
+
+
 def parse_meteo(device_id: str, data: dict) -> MeteoReading | None:
     """Build a MeteoReading from the nested `meteo` object of a /measure payload.
 
@@ -217,7 +229,7 @@ async def handle_measurement(topic: str, payload: bytes, container) -> None:
                 mode=gps_mode,
                 actual_mode=gps_actual_mode,
             )
-        await devices.touch_device(device_id, timestamp)
+        await devices.touch_device(device_id, timestamp, parse_gnss_location(data))
         await measurements.add(measurement, meteo=parse_meteo(device_id, data))
 
 
@@ -256,7 +268,7 @@ async def handle_state(topic: str, payload: bytes | object, container=None) -> N
                 mode=gps_mode,
                 actual_mode=gps_actual_mode,
             )
-        await devices.touch_device(device_id, datetime.now(timezone.utc))
+        await devices.touch_device(device_id, datetime.now(timezone.utc), parse_gnss_location(data))
         if data.get("meteoOnline") is True:
             await devices.set_has_meteo(device_id=device_id, value=True)
 

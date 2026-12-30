@@ -20,6 +20,10 @@ export type CorrectionDay = {
   load_error: number | null
   reference: CorrectionReference | null
   reference_days: number
+  /** a and b hold at this temperature of the receiver module, °C; null without its sensor */
+  module_temp: number | null
+  /** How much Tk moves per degree of the module, K/°C; already taken out of the corrected values */
+  temp_drift: number
 }
 
 export type CorrectionInfo = {

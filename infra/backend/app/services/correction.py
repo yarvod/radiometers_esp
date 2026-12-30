@@ -9,6 +9,11 @@ calibration, from the medians over the previous ``WINDOW_DAYS`` days:
   of the GNSS datasets and sounding stations of the device, with the alpha/beta of
   the device.
 
+The signal also follows the temperature of the receiver module within hours, which
+daily values cannot catch. How much the ADC moves per degree is measured from hourly
+steps over the same days, and every point is brought to the module temperature that
+the calibration of its day was refined at.
+
 Without load data only ``b`` is refined. A day uses neither its own references nor
 later ones, so a value does not change after its day begins.
 """
@@ -18,7 +23,7 @@ from __future__ import annotations
 import bisect
 import math
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 from typing import Callable, Iterable, Sequence
@@ -42,6 +47,13 @@ SOUNDING_GAP = timedelta(hours=3)
 T_EFF_GAP = timedelta(days=3)
 # A load reading this close to the sky one is a stuck flap or a failed channel.
 MIN_LOAD_DISTANCE_K = 50.0
+# Steps of the module temperature that its influence is measured from. Smaller ones
+# are noise, larger ones are a cold start or a sensor glitch.
+DRIFT_STEP = timedelta(hours=1)
+DRIFT_STEP_RANGE_C = (0.15, 3.0)
+MIN_DRIFT_STEPS = 60
+# The influence is known near the usual temperature only.
+MAX_DRIFT_DISTANCE_C = 5.0
 
 
 def normalize_correction_config(raw: object) -> dict[str, object]:
@@ -58,6 +70,18 @@ def utc_day(value: datetime) -> datetime:
 
 def _finite(value: float | None) -> bool:
     return value is not None and math.isfinite(value)
+
+
+def _median_ratio(steps: Iterable[tuple[float, float]]) -> float:
+    """Median of dy/dx weighted by |dx|: weather moves single steps, not the median."""
+    ordered = sorted((dy / dx, abs(dx)) for dx, dy in steps)
+    half = sum(weight for _, weight in ordered) / 2
+    passed = 0.0
+    for ratio, weight in ordered:
+        passed += weight
+        if passed >= half:
+            return ratio
+    return 0.0
 
 
 class NearestSeries:
@@ -121,6 +145,7 @@ class _Pair:
     sky_temp: float
     load_adc: float | None
     load_temp: float | None
+    module_temp: float | None
 
 
 @dataclass(frozen=True)
@@ -131,6 +156,17 @@ class _DayErrors:
     sky_error: float
     load: float | None
     load_error: float | None
+    module_temp: float | None
+
+    def moved(self, shift: float) -> _DayErrors:
+        """The same day with every signal lower by `shift` kelvin."""
+        return replace(
+            self,
+            sky=self.sky - shift,
+            sky_error=self.sky_error - shift,
+            load=self.load - shift if self.load is not None else None,
+            load_error=self.load_error - shift if self.load_error is not None else None,
+        )
 
 
 @dataclass(frozen=True)
@@ -145,15 +181,24 @@ class DayCalibration:
     load_error: float | None = None
     reference: str | None = None
     reference_days: int = 0
+    # The pair holds at this module temperature; Tb moves by `temp_drift` K per degree from it.
+    module_temp: float | None = None
+    temp_drift: float = 0.0
 
 
 @dataclass(frozen=True)
 class Coefficients:
     slope: float
     intercept: float
+    module_temp: float | None = None
+    temp_drift: float = 0.0
 
-    def brightness(self, adc: float) -> float:
-        return self.slope * adc + self.intercept
+    def brightness(self, adc: float, module_temp: float | None = None) -> float:
+        value = self.slope * adc + self.intercept
+        if self.module_temp is None or not _finite(module_temp):
+            return value
+        distance = max(-MAX_DRIFT_DISTANCE_C, min(MAX_DRIFT_DISTANCE_C, module_temp - self.module_temp))
+        return value - self.temp_drift * distance
 
 
 class CorrectionSeries:
@@ -176,11 +221,20 @@ class CorrectionSeries:
         self._bindings = temp_bindings
         self._times = [aware(point.timestamp) for point in context]
         self._module_temps: dict[datetime, list[float]] = defaultdict(list)
+        signals: dict[datetime, tuple[float, float]] = {}
+        # (module temperature, ADC) changes over an hour, by the day they end in.
+        self._drift_steps: dict[datetime, list[tuple[float, float]]] = defaultdict(list)
         pairs: dict[str, dict[datetime, list[_Pair]]] = {"gnss": defaultdict(list), "soundings": defaultdict(list)}
         for row, timestamp in zip(context, self._times):
             day = utc_day(timestamp)
             module_temp = bound_temperature(row, f"radiometer_adc{channel}", temp_addresses, temp_bindings)
             self._module_temps[day].extend([module_temp] if _finite(module_temp) else [])
+            adc = getattr(row, f"adc{channel}")
+            if _finite(module_temp) and _finite(adc):
+                signals[timestamp] = (module_temp, adc)
+                earlier = signals.get(timestamp - DRIFT_STEP)
+                if earlier and DRIFT_STEP_RANGE_C[0] <= abs(module_temp - earlier[0]) <= DRIFT_STEP_RANGE_C[1]:
+                    self._drift_steps[day].append((module_temp - earlier[0], adc - earlier[1]))
             # Tomorrow's references would change tomorrow's calibration after the fact.
             day_end = day + timedelta(days=1)
             pwv = {
@@ -194,7 +248,7 @@ class CorrectionSeries:
                 continue
             for kind, value in pwv.items():
                 if value is not None:
-                    pairs[kind][day].append(self._pair(row, model.brightness(value)))
+                    pairs[kind][day].append(self._pair(row, model.brightness(value), module_temp))
         self._pairs = {
             kind: {day: items for day, items in days.items() if len(items) >= MIN_DAY_PAIRS}
             for kind, days in pairs.items()
@@ -202,7 +256,7 @@ class CorrectionSeries:
         self._errors: dict[tuple[str, datetime, tuple[float, float]], _DayErrors] = {}
         self._days: dict[datetime, DayCalibration] = {}
 
-    def _pair(self, row: MeasurementPoint, sky_temp: float) -> _Pair:
+    def _pair(self, row: MeasurementPoint, sky_temp: float, module_temp: float | None) -> _Pair:
         load = bound_temperature(row, "calibration_load", self._addresses, self._bindings)
         load_adc = getattr(row, f"adc{self._channel}_cal")
         if load is None or not _finite(load_adc) or not LOAD_TEMP_RANGE_K[0] < load + KELVIN < LOAD_TEMP_RANGE_K[1]:
@@ -212,6 +266,7 @@ class CorrectionSeries:
             sky_temp=sky_temp,
             load_adc=load_adc,
             load_temp=load + KELVIN if load is not None else None,
+            module_temp=module_temp,
         )
 
     def _day_errors(self, kind: str, day: datetime, calibration: tuple[float, float]) -> _DayErrors:
@@ -224,6 +279,7 @@ class CorrectionSeries:
                 for pair in pairs
                 if pair.load_adc is not None and slope * (pair.load_adc - pair.sky_adc) >= MIN_LOAD_DISTANCE_K
             ]
+            temps = [pair.module_temp for pair in pairs if pair.module_temp is not None]
             self._errors[key] = _DayErrors(
                 sky=median(slope * pair.sky_adc + intercept for pair in pairs),
                 sky_error=median(slope * pair.sky_adc + intercept - pair.sky_temp for pair in pairs),
@@ -231,8 +287,15 @@ class CorrectionSeries:
                 load_error=median(slope * pair.load_adc + intercept - pair.load_temp for pair in loads)
                 if loads
                 else None,
+                module_temp=median(temps) if temps else None,
             )
         return self._errors[key]
+
+    def _drift(self, day: datetime) -> float:
+        """ADC change per degree of the module over the window before the day."""
+        since = day - timedelta(days=WINDOW_DAYS)
+        steps = [step for item, values in self._drift_steps.items() if since <= item < day for step in values]
+        return _median_ratio(steps) if len(steps) >= MIN_DRIFT_STEPS else 0.0
 
     def _window(self, day: datetime) -> tuple[str | None, dict[datetime, str]]:
         """Reference days before this one and where each of them comes from."""
@@ -279,6 +342,13 @@ class CorrectionSeries:
             return DayCalibration(**base)
 
         errors = [self._day_errors(kind, item, calibration) for item, kind in window.items()]
+        temps = [item.module_temp for item in errors if item.module_temp is not None]
+        module_temp = median(temps) if temps else None
+        drift = self._drift(day) if module_temp is not None else 0.0
+        errors = [
+            item.moved(calibration[0] * drift * (item.module_temp - module_temp)) if item.module_temp is not None else item
+            for item in errors
+        ]
         sky = median(item.sky for item in errors)
         sky_error = median(item.sky_error for item in errors)
         loads = [item for item in errors if item.load is not None]
@@ -293,6 +363,8 @@ class CorrectionSeries:
             sky_error=sky_error,
             load_error=load_error,
             reference=reference,
+            module_temp=module_temp,
+            temp_drift=calibration[0] * (1.0 - growth) * drift,
         )
 
     def days(self, start: datetime, end: datetime) -> list[DayCalibration]:
@@ -300,7 +372,9 @@ class CorrectionSeries:
 
     def _single(self, timestamp: datetime) -> Coefficients | None:
         day = self.day(utc_day(timestamp))
-        return Coefficients(day.slope, day.intercept) if day.slope is not None else None
+        if day.slope is None:
+            return None
+        return Coefficients(day.slope, day.intercept, day.module_temp, day.temp_drift)
 
     def at(
         self,
@@ -335,7 +409,11 @@ class CorrectionSeries:
         total = sum(weights.values())
         if total <= missing:
             return None
+
+        def mean(field: str) -> float:
+            return sum(getattr(item, field) * weight for item, weight in weights.items()) / total
+
+        known = all(item.module_temp is not None for item in weights)
         return Coefficients(
-            sum(item.slope * weight for item, weight in weights.items()) / total,
-            sum(item.intercept * weight for item, weight in weights.items()) / total,
+            mean("slope"), mean("intercept"), mean("module_temp") if known else None, mean("temp_drift")
         )

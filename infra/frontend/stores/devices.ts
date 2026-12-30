@@ -19,6 +19,8 @@ type StateWaiter = {
   timeout: ReturnType<typeof setTimeout>
 }
 
+const notConnected = () => pickText({ ru: 'MQTT не подключен', en: 'MQTT is not connected' })
+
 const makeReqId = () => {
   if (globalThis.crypto?.randomUUID) {
     return globalThis.crypto.randomUUID()
@@ -167,7 +169,7 @@ export const useDevicesStore = defineStore('devices', {
     sendCommand(mqtt: MqttClient | null | undefined, deviceId: string, cmd: any, timeoutMs = 15000) {
       if (!mqtt) throw new Error('MQTT client not ready')
       if (!deviceId) throw new Error('Device id is empty')
-      if (!mqtt.connected) throw new Error('MQTT не подключен')
+      if (!mqtt.connected) throw new Error(notConnected())
       const reqId = makeReqId()
       const topic = `${deviceId}/cmd`
       const msg = JSON.stringify({ ...cmd, reqId })
@@ -191,7 +193,7 @@ export const useDevicesStore = defineStore('devices', {
     async getState(mqtt: MqttClient, deviceId: string) {
       if (!mqtt) throw new Error('MQTT client not ready')
       if (!deviceId) throw new Error('Device id is empty')
-      if (!mqtt.connected) throw new Error('MQTT не подключен')
+      if (!mqtt.connected) throw new Error(notConnected())
 
       const statePromise = this.waitForNextState(deviceId, 3000)
       const topic = `${deviceId}/cmd`

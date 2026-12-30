@@ -1,3 +1,4 @@
+import { pickText } from '~/composables/useLocale'
 import type { GnssDataSeries } from '~/types/device'
 import type {
   AtmosphereResponse,
@@ -23,8 +24,10 @@ export const MIN_ABSOLUTE_CHANGE_MM = 0.1
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 export const finiteOrNull = (value: unknown): number | null => (isFiniteNumber(value) ? value : null)
 
-/** Marks corrected series in legends and CSV headers, so nobody corrects them again. */
+/** Marks corrected series in CSV headers, so nobody corrects them again. The same in both languages. */
 export const CORRECTED_SUFFIX = ' (корр.)'
+/** The same mark in legends. */
+export const correctedSuffix = () => pickText({ ru: CORRECTED_SUFFIX, en: ' (corr.)' })
 
 /**
  * Channels whose series switch to corrected values. Such a series holds corrected

@@ -14,6 +14,7 @@ from app.api.schemas import (
     DeviceGpsConfigOut,
     DeviceGpsConfigUpdateRequest,
     DeviceHistoryResponse,
+    DeviceLocationUpdateRequest,
     DeviceOut,
     DeviceS3SyncConfigOut,
     DeviceS3SyncConfigUpdateRequest,
@@ -159,6 +160,20 @@ async def get_device(
     device = await devices.get_device(device_id)
     if not device:
         device = await devices.create_device(device_id)
+    return DeviceConfigOut.model_validate(device, from_attributes=True)
+
+
+@router.put("/{device_id}/location", response_model=DeviceConfigOut)
+@inject
+async def update_device_location(
+    device_id: str,
+    payload: DeviceLocationUpdateRequest,
+    devices: FromDishka[DeviceService],
+    current_user: User = Depends(get_current_user),
+):
+    device = await devices.set_manual_location(device_id, payload.latitude, payload.longitude)
+    if device is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="device not found")
     return DeviceConfigOut.model_validate(device, from_attributes=True)
 
 
