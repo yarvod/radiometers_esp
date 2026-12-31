@@ -19,6 +19,7 @@
           <p class="formula">W = <span class="frac"><i>τ − τ<sub>{{ t.dry }}</sub></i><i>β</i></span></p>
         </li>
       </ol>
+      <h3 id="specs" class="specs">{{ t.specsTitle }}</h3>
       <dl>
         <div v-for="item in t.specs" :key="item[0]"><dt>{{ item[0] }}</dt><dd>{{ item[1] }}</dd></div>
       </dl>
@@ -44,13 +45,14 @@ const t = useText({
     brightnessNote: 'Калибровка по азоту (77 К) и комнатной нагрузке переводит вольты в кельвины.',
     opacity: 'Оптическая толщина',
     water: 'Осаждённая вода',
+    specsTitle: 'Характеристики WMK-23',
     specs: [
       ['Каналы', '2 мм (121–186 ГГц) и 3 мм (65–116 ГГц), место под третий'],
       ['Чувствительность', 'лучше 0,4 К за 100 мс'],
       ['Шумовая температура', '547 К на 2 мм, 456 К на 3 мм'],
       ['Термостат', '20–40 °C, держит ±0,2 °C'],
       ['Зеркало', 'шаговый привод, повторяемость ±0,1°'],
-      ['Связь', 'Ethernet, Wi-Fi, MQTT с шифрованием'],
+      ['Связь', 'Ethernet, Wi-Fi, MQTT и MQTTS, S3'],
       ['Рядом', 'метеостанция по RS-485 и антенна ГНСС'],
       ['Корпус', 'герметичный, 262 × 238 × 123 мм, 2 кг'],
     ],
@@ -67,13 +69,14 @@ const t = useText({
     brightnessNote: 'Calibration against liquid nitrogen (77 K) and a room-temperature load turns volts into kelvins.',
     opacity: 'Opacity',
     water: 'Precipitable water',
+    specsTitle: 'WMK-23 specifications',
     specs: [
       ['Channels', '2 mm (121–186 GHz) and 3 mm (65–116 GHz), room for a third'],
       ['Sensitivity', 'better than 0.4 K in 100 ms'],
       ['Noise temperature', '547 K at 2 mm, 456 K at 3 mm'],
       ['Thermostat', '20–40 °C, stable to ±0.2 °C'],
       ['Mirror', 'stepper drive, repeatable to ±0.1°'],
-      ['Connection', 'Ethernet, Wi-Fi, encrypted MQTT'],
+      ['Connection', 'Ethernet, Wi-Fi, MQTT and MQTTS, S3'],
       ['Alongside', 'RS-485 weather station and a GNSS antenna'],
       ['Housing', 'sealed, 262 × 238 × 123 mm, 2 kg'],
     ],
@@ -98,7 +101,8 @@ h3 { margin: 6px 0 0; font-size: 16px; font-weight: 600; color: var(--text); }
 .frac i { padding: 0 6px; font-style: normal; }
 .frac i + i { border-top: 1px solid currentColor; }
 sub { font-size: 0.72em; }
-dl { columns: 2; column-gap: 72px; margin: clamp(28px, 4vw, 52px) 0 0; }
+.specs { margin-top: clamp(48px, 6vw, 84px); font-size: clamp(22px, 2.1vw, 30px); letter-spacing: -0.02em; color: var(--text-strong); scroll-margin-top: 90px; }
+dl { columns: 2; column-gap: 72px; margin: 18px 0 0; }
 dl div { display: grid; grid-template-columns: 11.5em 1fr; gap: 4px 16px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 15px; break-inside: avoid; }
 dt { color: var(--muted); }
 dd { margin: 0; color: var(--text-strong); }

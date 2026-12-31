@@ -2,7 +2,6 @@
   <input
     type="range"
     class="pwv-slider"
-    :class="{ 'on-photo': onPhoto }"
     min="0"
     max="100"
     step="0.5"
@@ -14,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{ modelValue: number; onPhoto?: boolean }>()
+const props = defineProps<{ modelValue: number }>()
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>()
 
 const { num } = useLocale()
@@ -46,7 +45,6 @@ const onInput = (event: Event) => {
   box-shadow: none;
   cursor: grab;
 }
-.pwv-slider.on-photo { --track: rgba(255, 255, 255, 0.38); --active: #fff; --thumb: #fff; }
 .pwv-slider:active { cursor: grabbing; }
 .pwv-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--active) var(--fill), var(--track) var(--fill)); }
 .pwv-slider::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--active) var(--fill), var(--track) var(--fill)); }

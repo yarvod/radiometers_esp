@@ -1,12 +1,14 @@
 <template>
   <div>
     <SiteHero />
-    <SiteWindows />
+    <SiteUses />
     <SiteInstrument />
-    <SiteRetrieval />
-    <SiteSites />
     <SiteCabinet />
-    <SiteCredits />
+    <SiteData />
+    <SiteSites />
+    <SiteWindows />
+    <SiteRetrieval />
+    <SiteOrder />
   </div>
 </template>
 
@@ -16,14 +18,14 @@ definePageMeta({ layout: 'site', key: 'landing', scrollToTop: false })
 
 const t = useText({
   ru: {
-    title: 'Радиометр WMK-23',
-    description: 'WMK-23 — автономный радиометр Института астрономии РАН: измеряет водяной пар и прозрачность атмосферы на волнах 2 и 3 мм.',
-    share: 'WMK-23: сколько воды между нами и космосом',
+    title: 'Радиометр WMK-23 для измерения прозрачности атмосферы',
+    description: 'Автономный радиометр на 2 и 3 мм измеряет водяной пар и прозрачность неба над вашей площадкой. Вместе с прибором вы получаете личный кабинет, выгрузку в S3 и поток по MQTT.',
+    share: 'WMK-23: прибор, который измеряет прозрачность неба',
   },
   en: {
-    title: 'WMK-23 radiometer',
-    description: 'WMK-23 is an autonomous radiometer from the Institute of Astronomy of the Russian Academy of Sciences. It measures water vapour and the transparency of the atmosphere at 2 and 3 mm.',
-    share: 'WMK-23: how much water lies between us and space',
+    title: 'WMK-23 radiometer for atmospheric transparency',
+    description: 'An autonomous 2 and 3 mm radiometer that measures water vapour and the transparency of the sky above your site. It comes with a web dashboard, uploads to S3 and a live MQTT stream.',
+    share: 'WMK-23: the instrument that measures how transparent the sky is',
   },
 })
 const { origin } = useRequestURL()

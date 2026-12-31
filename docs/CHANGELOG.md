@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-31 — The public page sells the instrument
+
+- The first screen says what WMK-23 is and what comes with it: the instrument, the
+  dashboard and the data stream. «Заказать прибор» leads to the order section from
+  every screen, on a phone through a button at the bottom.
+- New sections: who the instrument is for, and delivery of data to S3 and MQTT.
+  Orders go to the e-mail address at the end of the page.
+- The patent holder, inventors, dates and the scan are gone; the number stays.
+
 ## 2026-12-30 — Public site, demo cabinet, two languages, device map and dark theme
 
 - The site root is now a public page about WMK-23: how water vapour closes the

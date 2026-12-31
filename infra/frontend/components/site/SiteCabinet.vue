@@ -66,9 +66,9 @@ const { num } = useLocale()
 const t = useText({
   ru: {
     title: 'Прибор в горах, управление в браузере',
-    text: 'В кабинете видны сигнал, температуры и водяной пар прямо сейчас и за любой период, рядом спутники ГНСС, погода и аэрологические зонды. Отсюда же включают запись, поворачивают зеркало и меняют уставку термостата.',
+    text: 'В кабинете видны сигнал, температуры и водяной пар прямо сейчас и за любой период, рядом спутники ГНСС, погода и аэрологические зонды. Отсюда же включают запись, поворачивают зеркало и меняют температуру термостата. Доступ вы получаете вместе с прибором.',
     demoText: 'В демо всё это можно трогать: приборы там вымышленные, а кнопки настоящие.',
-    demo: 'Открыть демо',
+    demo: 'Попробовать кабинет',
     open: 'Перейти в кабинет',
     signIn: 'Войти в кабинет',
     device: 'Демо-прибор',
@@ -89,9 +89,9 @@ const t = useText({
   },
   en: {
     title: 'The instrument is in the mountains, the controls are in your browser',
-    text: 'The dashboard shows the signal, temperatures and water vapour right now and over any period, along with GNSS satellites, weather and radiosondes. From here you also start a recording, turn the mirror and change the thermostat setpoint.',
+    text: 'The dashboard shows the signal, temperatures and water vapour right now and over any period, along with GNSS satellites, weather and radiosondes. From here you also start a recording, turn the mirror and change the thermostat temperature. Access comes with the instrument.',
     demoText: 'In the demo you can touch all of it: the instruments are made up, but the buttons work.',
-    demo: 'Open the demo',
+    demo: 'Try the dashboard',
     open: 'Go to the dashboard',
     signIn: 'Sign in',
     device: 'Demo instrument',
@@ -208,8 +208,9 @@ onBeforeUnmount(() => { clearInterval(timer); clearTimeout(restartTimer) })
 .wrap { display: grid; grid-template-columns: 1fr 1.2fr; gap: 40px clamp(32px, 6vw, 96px); align-items: center; max-width: 1240px; margin: 0 auto; }
 .text p { margin: 20px 0 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 30px; }
-.cta { padding: 15px 28px; border-radius: 999px; background: var(--glow); color: var(--on-glow); font-weight: 600; transition: background 0.2s ease, transform 0.2s ease; }
-.cta:hover { background: var(--glow-strong); transform: translateY(-1px); }
+/* Orange means "order" on this page, so the demo gets an outline. */
+.cta { padding: 14px 27px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-weight: 600; transition: background 0.2s ease, color 0.2s ease; }
+.cta:hover { background: var(--accent); color: var(--on-accent); }
 .link { color: var(--accent); text-decoration: underline; text-underline-offset: 6px; }
 .b2mm { --band: var(--band-2mm); }
 .b3mm { --band: var(--band-3mm); }

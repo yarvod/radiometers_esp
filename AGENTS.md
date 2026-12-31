@@ -40,7 +40,7 @@ The repository contains two deployable systems:
 | `infra/backend/alembic/` | Database migrations |
 | `infra/backend/tests/` | Backend pytest suite |
 | `infra/frontend/pages/` | Nuxt routes: `index.vue` is the public page, `devices/[deviceId].vue` is the device-page shell |
-| `infra/frontend/components/site/` | Sections of the public page; the moving first screen is `utils/heroScene.ts`, the 3D instrument is `utils/instrumentScene.ts` |
+| `infra/frontend/components/site/` | Sections of the public page, which sells the instrument; the moving first screen is `utils/heroScene.ts`, the 3D instrument is `utils/instrumentScene.ts` |
 | `infra/frontend/components/map/` | Map of the user's devices, location picker and their shared map frame |
 | `infra/frontend/demo/` | Generated data and simulated MQTT for the demo cabinet under `/demo` |
 | `infra/frontend/assets/theme.css` | Colour tokens of the light and dark theme |

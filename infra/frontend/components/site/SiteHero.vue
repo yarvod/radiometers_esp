@@ -17,18 +17,14 @@
       <h1>{{ t.title }}</h1>
       <p class="lead">{{ t.lead }}</p>
       <div class="actions">
-        <NuxtLink to="/demo" class="cta">{{ t.demo }}</NuxtLink>
-        <a href="#instrument" class="more">{{ t.inside }}</a>
+        <a href="#order" class="cta">{{ t.order }}</a>
+        <NuxtLink to="/demo" class="try">{{ t.demo }}</NuxtLink>
       </div>
+      <p class="hint">{{ t.hint }}</p>
 
-      <div class="water">
-        <div class="water-head">
-          <label for="hero-pwv">{{ t.vapour }}</label>
-          <output for="hero-pwv">{{ num(pwv, 1) }}<small> {{ t.mm }}</small></output>
-        </div>
-        <SitePwvSlider id="hero-pwv" v-model="pwv" on-photo />
-        <p class="water-note">{{ note }}</p>
-      </div>
+      <ul class="offer">
+        <li v-for="item in t.offer" :key="item.href"><a :href="item.href"><b>{{ item.name }}</b><span>{{ item.text }}</span></a></li>
+      </ul>
     </div>
   </section>
 </template>
@@ -39,27 +35,30 @@ import { createHeroScene } from '~/utils/heroScene'
 
 const pwv = useSitePwv()
 const { theme } = useTheme()
-const { num } = useLocale()
 const t = useText({
   ru: {
-    title: 'Сколько воды между нами и\u00a0космосом',
-    lead: 'Радиометр WMK-23 круглые сутки смотрит в зенит на волнах 2 и 3\u00a0мм и каждые десять секунд измеряет, насколько прозрачна атмосфера для радиотелескопов.',
-    demo: 'Открыть демо кабинета',
-    inside: 'Как устроен прибор',
-    vapour: 'Водяной пар над прибором',
-    mm: 'мм',
-    through: (two: string, three: string) => `До земли доходит ${two} излучения на 2 мм и ${three} на 3 мм.`,
-    weather: ['Сухой мороз в горах.', 'Хорошие условия для наблюдений.', 'Влажный летний день.', 'Душно, как перед грозой.'],
+    title: 'Прибор, который измеряет прозрачность неба',
+    lead: 'Поставьте радиометр WMK-23 на своей площадке. Он круглые сутки измеряет водяной пар на волнах 2 и 3\u00a0мм, а вы управляете им из личного кабинета и получаете данные в S3 или по MQTT.',
+    order: 'Заказать прибор',
+    demo: 'Попробовать кабинет',
+    hint: 'Демо открывается без регистрации.',
+    offer: [
+      { href: '#instrument', name: 'Прибор', text: 'герметичный, 2 кг, работает на крыше без людей' },
+      { href: '#cabinet', name: 'Кабинет', text: 'графики, карта и управление в браузере' },
+      { href: '#data', name: 'Данные', text: 'файлы в S3 и живой поток по MQTT' },
+    ],
   },
   en: {
-    title: 'How much water lies between us and\u00a0space',
-    lead: 'Day and night, the WMK-23 radiometer looks at the zenith at wavelengths of 2 and 3\u00a0mm. Every ten seconds it measures how transparent the atmosphere is for radio telescopes.',
-    demo: 'Open the demo dashboard',
-    inside: 'How it works',
-    vapour: 'Water vapour above the instrument',
-    mm: 'mm',
-    through: (two: string, three: string) => `${two} of the radiation reaches the ground at 2 mm and ${three} at 3 mm.`,
-    weather: ['Dry frost in the mountains.', 'Good observing conditions.', 'A humid summer day.', 'Muggy, as before a thunderstorm.'],
+    title: 'The instrument that measures how transparent the sky\u00a0is',
+    lead: 'Put the WMK-23 radiometer on your site. It measures water vapour at 2 and 3\u00a0mm around the clock, while you control it from a web dashboard and receive the data in S3 or over MQTT.',
+    order: 'Order the instrument',
+    demo: 'Try the dashboard',
+    hint: 'The demo opens without an account.',
+    offer: [
+      { href: '#instrument', name: 'Instrument', text: 'sealed, 2 kg, works on a rooftop on its own' },
+      { href: '#cabinet', name: 'Dashboard', text: 'charts, a map and controls in your browser' },
+      { href: '#data', name: 'Data', text: 'files in S3 and a live stream over MQTT' },
+    ],
   },
 })
 
@@ -71,12 +70,6 @@ const beamCanvas = ref<HTMLCanvasElement | null>(null)
 const visible = useOnScreen(root)
 
 const haze = computed(() => (1 - bandTransmission('2mm', pwv.value)).toFixed(3))
-const percent = (value: number) => `${Math.round(value * 100)}%`
-const note = computed(() => {
-  const kind = [2, 7, 16].filter((limit) => pwv.value >= limit).length
-  return `${t.value.weather[kind]} ${t.value.through(percent(bandTransmission('2mm', pwv.value)), percent(bandTransmission('3mm', pwv.value)))}`
-})
-
 let scene: ReturnType<typeof createHeroScene> | null = null
 
 onMounted(() => {
@@ -133,14 +126,14 @@ watch(visible, (value) => scene?.setRunning(value))
 }
 h1 {
   margin: 0;
-  font-size: clamp(38px, 4.5vw, 70px);
+  font-size: clamp(34px, 3.7vw, 58px);
   font-weight: 600;
-  line-height: 1.04;
+  line-height: 1.08;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .lead { margin: 22px 0 0; max-width: 31em; font-size: clamp(16px, 1.25vw, 19px); line-height: 1.55; color: rgba(255, 255, 255, 0.92); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 30px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin-top: 30px; }
 .cta {
   padding: 15px 26px;
   border-radius: 999px;
@@ -150,16 +143,23 @@ h1 {
   transition: background 0.2s ease, transform 0.2s ease;
 }
 .cta:hover { background: #ffc79f; transform: translateY(-1px); }
-.more { color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.45); text-underline-offset: 6px; }
-.more:hover { text-decoration-color: #fff; }
-.cta:focus-visible, .more:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+.try {
+  padding: 14px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 500;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.try:hover { border-color: #fff; background: rgba(255, 255, 255, 0.14); }
+.hint { margin: 12px 0 0; font-size: 14px !important; color: rgba(255, 255, 255, 0.82); }
+.cta:focus-visible, .try:focus-visible, .offer a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 
-.water { margin-top: clamp(32px, 6vh, 60px); padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, 0.28); }
-.water-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.water-head label { font-size: 15px; color: rgba(255, 255, 255, 0.88); }
-.water-head output { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.water-head small { font-size: 17px; font-weight: 500; }
-.water-note { min-height: 3em; margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255, 255, 255, 0.88); }
+.offer { margin: clamp(28px, 5vh, 52px) 0 0; padding: 0; list-style: none; border-bottom: 1px solid rgba(255, 255, 255, 0.28); }
+.offer a { display: grid; grid-template-columns: 6.6em 1fr; gap: 2px 16px; padding: 13px 0; border-top: 1px solid rgba(255, 255, 255, 0.28); color: #fff; font-size: 16px; line-height: 1.4; }
+.offer b { font-weight: 600; }
+.offer span { color: rgba(255, 255, 255, 0.88); }
+.offer a:hover span { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.5); text-underline-offset: 5px; }
 
 @media (max-width: 760px) {
   .hero { align-items: flex-start; min-height: 0; background: #5f86ab; }
@@ -168,6 +168,6 @@ h1 {
   .scene img { object-position: 50% 40%; mask-image: linear-gradient(transparent, #000 26%); }
   .shade { background: linear-gradient(rgba(14, 42, 78, 0.55), rgba(14, 42, 78, 0.42) 58%, transparent 74%); }
   .content { width: auto; margin: 0; padding: 96px 20px calc(100vw * 0.98); }
-  h1 { font-size: clamp(36px, 11vw, 52px); }
+  h1 { font-size: clamp(32px, 9.6vw, 52px); }
 }
 </style>

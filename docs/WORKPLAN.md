@@ -20,8 +20,8 @@ Released on 2026-12-31.
   credentials from the API. Migration `00024` only adds nullable columns.
 - [ ] After the deploy open `https://astro-lab.space` and `https://yoowee.ru`, sign
   in on both and check live data: the page must use the API of its own domain.
-- [ ] Check on production that coordinates of the devices appear after the first
-  messages with a GNSS fix.
+- [x] Check on production that coordinates of the devices appear after the first
+  messages with a GNSS fix. Two of three devices have them on 2026-12-31.
 
 ## Device page rollout
 
